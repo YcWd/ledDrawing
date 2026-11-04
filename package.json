@@ -1,0 +1,41 @@
+{
+  "name": "led-structure-studio",
+  "version": "1.3.0",
+  "description": "LED 钢结构绘图及场景效果合成工具，离线导出 PNG、SVG、PDF 和 MP4/WebM 视频",
+  "author": "",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "electron tests/ui-smoke.cjs",
+    "test:effect": "electron tests/effect-ui.cjs",
+    "test:exports": "electron tests/export-ui.cjs",
+    "test:power-layout": "electron tests/power-layout-ui.cjs",
+    "test:text": "electron tests/text-ui.cjs",
+    "test:text-fit": "electron tests/text-fit.cjs",
+    "pack:win": "electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.2.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.cadimg.ledstructure",
+    "productName": "LED钢结构绘图工具",
+    "directories": { "output": "release" },
+    "files": ["electron/**/*", "src/**/*", "package.json"],
+    "asar": true,
+    "win": { "target": ["nsis", "portable"], "icon": "src/assets/app-icon.ico", "artifactName": "LED-Structure-${version}-${arch}.${ext}" },
+    "nsis": {
+      "artifactName": "LED-Structure-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "src/assets/app-icon.ico",
+      "uninstallerIcon": "src/assets/app-icon.ico"
+    }
+  }
+}

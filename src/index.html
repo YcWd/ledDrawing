@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>LED 钢结构绘图工具</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./titlebar.css">
+  <link rel="stylesheet" href="./effect/effect.css">
+  <script type="module" src="./workspace.mjs"></script>
+  <script type="module" src="./titlebar.mjs"></script>
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand"><img class="brand-icon" src="./assets/app-icon.svg" width="48" height="48" alt="" draggable="false"><div><h1>LED <span>钢结构绘图工具</span></h1><p>参数化绘图 · 本地图片导出</p></div></div>
+    <nav class="tool-switch" aria-label="工具切换"><button type="button" data-tool="drawing" class="active" aria-pressed="true">绘图工具</button><button type="button" data-tool="effect" aria-pressed="false">效果图视频工具</button></nav>
+    <span class="offline"><i></i> 离线工作台 <span>v1.3</span></span>
+    <div id="window-controls" class="window-controls" role="group" aria-label="窗口控制" hidden>
+      <button type="button" id="window-minimize" title="最小化" aria-label="最小化"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5h10"/></svg></button>
+      <button type="button" id="window-maximize" title="最大化" aria-label="最大化"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="window-maximize-icon" d="M3.5 3.5h9v9h-9z"/></svg></button>
+      <button type="button" id="window-close" title="关闭" aria-label="关闭"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9m0-9-9 9"/></svg></button>
+    </div>
+  </header>
+  <section id="effect-workspace" hidden></section>
+  <main class="workspace">
+    <aside class="panel input-panel">
+      <div class="section-heading"><h2><span>◇</span> 输入参数</h2><span class="section-tag">01 / 设置</span></div>
+      <form id="params-form">
+        <fieldset class="orientation"><legend>安装方向</legend><label class="orientation-option"><input type="radio" name="orientation" value="horizontal" checked><span>▤ 横装</span></label><label class="orientation-option"><input type="radio" name="orientation" value="vertical"><span>▥ 竖装</span></label></fieldset>
+        <label class="field">模组点间距<select id="preset" name="preset"></select></label>
+        <div class="field-row"><label class="field">宽（列数）<input name="cols" type="number" value="10" min="1" max="200" required></label><label class="field">高（行数）<input name="rows" type="number" value="10" min="1" max="200" required></label></div>
+        <label class="field">包边尺寸 <span class="unit">mm</span><input name="gap" type="number" value="50" min="0" max="2000" step="0.1" required></label>
+        <p class="field-hint">小于 50mm 时采用内嵌式，不绘制外框钢结构</p>
+        <details id="power-settings"><summary>电源配置 <span>功耗 / 额定功率 / 带载数</span></summary><div class="advanced-fields">
+<div class="field-row"><label class="field">模组功耗 / W<input name="moduleWatts" type="number" min="0.1" max="10000" step="0.1" value="15" required></label><label class="field">电源额定功率 / W<input name="supplyWatts" type="number" min="1" max="100000" step="1" value="200" required></label></div>
+<div class="field-row"><label class="field">输出电压 / V<input name="voltage" type="number" min="0.1" max="60" step="0.1" value="5" required></label><label class="field">负载上限 / %<input name="loadPercent" type="number" min="1" max="100" value="80" required></label></div>
+<div class="field-row"><label class="field">每台指定带载块数<input name="modulesPerSupply" type="number" min="1" max="32" value="6" required></label><label class="field">每组横向最多列数<input name="powerGroupColumns" type="number" min="1" max="3" value="3" required></label></div><p class="field-hint">在最多3列宽的区域内按相邻模组分组，功率不足时减少数量，区域尾组独立配置。电源符号固定大小，线路按实际模组位置计算；设为1列可使用竖向分组。</p></div></details><details id="advanced"><summary>高级参数 <span>模组尺寸 / 管材规格 / 壁厚</span></summary>
+          <div class="advanced-fields">
+            <div class="field-row"><label class="field">模组宽度 <span class="unit">mm</span><input name="mw" type="number" value="192" min="0.1" max="10000" step="0.1" required></label><label class="field">模组高度 <span class="unit">mm</span><input name="mh" type="number" value="192" min="0.1" max="10000" step="0.1" required></label></div>
+            <p class="field-hint">填写横装尺寸，竖装时自动交换宽高</p>
+            <h3>内框管</h3>
+            <div class="field-row"><label class="field">管宽 <span class="unit">mm</span><input name="tubeW" type="number" value="40" min="0.1" step="0.1" required></label><label class="field">管高 <span class="unit">mm</span><input name="tubeH" type="number" value="20" min="0.1" step="0.1" required></label><label class="field">壁厚 <span class="unit">mm</span><input name="wt" type="number" value="1" min="0.1" step="0.1" required></label></div>
+            <div class="field-row"><label class="field">横管数<input name="htubes" type="number" value="2" min="1" max="200" required></label><label class="field">竖管数<input name="vtubes" type="number" placeholder="自动：列数 + 1" min="1" max="200"></label></div>
+            <h3>外框管</h3>
+            <div class="field-row"><label class="field">管宽 <span class="unit">mm</span><input name="frameW" type="number" value="50" min="0.1" step="0.1" required></label><label class="field">管高 <span class="unit">mm</span><input name="frameH" type="number" value="100" min="0.1" step="0.1" required></label><label class="field">壁厚 <span class="unit">mm</span><input name="wtFrame" type="number" value="1" min="0.1" step="0.1" required></label></div>
+            <p class="formula">理论米重 = 2 × 壁厚 ×（宽 + 高 − 2 × 壁厚）× 0.00785 kg/m</p>
+          </div>
+        </details>
+        <p id="form-error" class="error" role="alert" hidden></p>
+        <button class="generate" type="submit"><span>ϟ</span> 生成图纸</button>
+        <button class="reset" type="button" id="reset">↺ 恢复默认参数</button>
+      </form>
+      <div class="input-footer"><span>图片格式</span><strong>PNG / SVG / PDF</strong><p>按参数生成工程示意图，支持矢量图片导出</p></div>
+    </aside>
+    <section class="result-column">
+      <section class="panel preview-panel">
+        <div class="section-heading"><h2><span>▧</span> 图纸预览</h2><span id="generation-status" class="status" role="status">● 已生成</span></div>
+        <div class="preview-toolbar"><div class="tabs" role="group" aria-label="预览图纸类型"><button type="button" data-view="combined" class="active" aria-pressed="true">完整图</button><button type="button" data-view="modules" aria-pressed="false">模组排列图</button><button type="button" data-view="steel" aria-pressed="false">钢结构图</button><button type="button" data-view="power" aria-pressed="false">电源连接图</button></div><div class="zoom"><button type="button" id="zoom-out" aria-label="缩小">−</button><span id="zoom-label">100%</span><button type="button" id="zoom-in" aria-label="放大">＋</button><button type="button" id="zoom-reset" title="适应窗口">适应</button></div></div>
+        <div id="preview" class="preview"><div id="drawing"></div></div>
+        <div class="preview-caption"><span><i class="legend-red"></i> 模组 / 包边 <i class="legend-gray"></i> 结构管 <i class="legend-green"></i> 尺寸标注</span><span>单位：mm</span></div>
+        <div class="export-bar"><div><h3>导出当前图纸</h3><p id="export-hint">完整图 · 白色背景 · SVG 矢量图片</p></div><div class="export-actions"><label class="quality-label" for="png-size">PNG 长边<select id="png-size"><option value="2400">2400 px</option><option value="4800" selected>4800 px</option><option value="8000">8000 px</option></select></label><button type="button" id="export-svg" class="export-svg">↓ 导出 SVG</button><button type="button" id="export-png" class="export-png">↓ 导出 PNG</button><button type="button" id="export-pdf" class="export-pdf">↓ 导出 PDF</button></div></div>
+      </section>
+      <section class="panel stats-panel"><div class="section-heading"><h2><span>▦</span> 结构数据</h2><span class="section-tag">02 / 计算结果</span></div><div id="stats" class="stats-grid"></div><div class="weight-total"><div><span>理论总用钢量</span><strong id="total-kg"></strong></div><div><span>折合吨位</span><strong id="total-ton"></strong></div><p>按钢材密度 7850kg/m³ 估算，不含焊缝、连接件与下料损耗。</p></div></section>
+    </section>
+  </main>
+  <footer class="app-footer"><span>LED STRUCTURE STUDIO</span><span>本地生成 · 参数化尺寸 · 矢量导出</span></footer>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
