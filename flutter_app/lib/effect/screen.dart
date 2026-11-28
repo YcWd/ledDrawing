@@ -628,7 +628,7 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
         CheckRow(label: '显示并编辑控制网格', value: _mesh, onChanged: (v) => setState(() => _mesh = v ?? false)),
         CheckRow(label: '显示选中屏体控制点', value: _guides, onChanged: (v) => setState(() => _guides = v ?? false)),
         _hint('拖动屏体移动；拖动四角调整透视。开启网格后，可单独拖动网格节点。'),
-        SideButton('重置当前屏体变形', onPressed: _resetShape),
+        SideButton('重置当前屏体变形', onPressed: s == null ? null : _resetShape),
       ]),
       PanelCard(title: '操作提示', children: [
         _hint('点击画面选择屏体；右侧修改当前屏体。\nCtrl + Z 撤销，Ctrl + Y 重做。\n选中屏体后按方向键微调，Shift 加速。\nDelete 删除屏体，Esc 取消标注。'),
@@ -816,9 +816,9 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
             Expanded(child: SideButton('＋ 添加屏体', onPressed: _scene.screens.length >= 8 ? null : _addScreen,
                 color: const Color(0xFF284D76), textColor: const Color(0xFFA5D5FF))),
             const SizedBox(width: 6),
-            Expanded(child: SideButton('复制', onPressed: _duplicate)),
+            Expanded(child: SideButton('复制', onPressed: s == null ? null : _duplicate)),
             const SizedBox(width: 6),
-            Expanded(child: SideButton('删除', onPressed: _delete, textColor: const Color(0xFFFFB1B5))),
+            Expanded(child: SideButton('删除', onPressed: s == null ? null : _delete, textColor: const Color(0xFFFFB1B5))),
           ]),
         ],
       ),
@@ -955,6 +955,7 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
               onChanged: (v) => _setNum('textSpeed', v, (n) => s.textSpeed = n),
               min: 0,
               max: 600,
+              enabled: s.textScroll != 'fixed',
             ),
             const SizedBox(height: 12),
             Row(children: [

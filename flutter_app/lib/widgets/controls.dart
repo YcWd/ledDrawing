@@ -77,6 +77,7 @@ class NumberField extends StatelessWidget {
   final String? unit;
   final double? min, max;
   final bool integer;
+  final bool enabled;
   const NumberField({
     super.key,
     required this.label,
@@ -87,6 +88,7 @@ class NumberField extends StatelessWidget {
     this.min,
     this.max,
     this.integer = false,
+    this.enabled = true,
   });
 
   @override
@@ -95,6 +97,7 @@ class NumberField extends StatelessWidget {
       unit == null ? label : '$label  $unit',
       TextField(
         controller: controller,
+        enabled: enabled,
         keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
         onChanged: onChanged,
         style: const TextStyle(fontSize: 12, color: kText),
