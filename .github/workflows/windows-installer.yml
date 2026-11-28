@@ -1,0 +1,58 @@
+name: Windows 安装包
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows-installer:
+    name: 构建 Windows 安装包
+    runs-on: windows-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 拉取依赖
+        working-directory: flutter_app
+        run: flutter pub get
+
+      - name: 读取版本号
+        id: version
+        working-directory: flutter_app
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\d+\.\d+\.\d+)').Matches[0].Groups[1].Value
+          if (-not $v) { throw 'pubspec.yaml 中未找到 version: x.y.z' }
+          echo "name=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "版本：$v"
+
+      - name: 构建 Release
+        working-directory: flutter_app
+        run: flutter build windows --release --build-name ${{ steps.version.outputs.name }}
+
+      - name: 安装 Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: 编译安装包
+        working-directory: flutter_app
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC 不存在：$iscc" }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.name }}" "installer\led_structure.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
+          Get-ChildItem ..\dist-windows
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: led-structure-windows-${{ steps.version.outputs.name }}
+          path: dist-windows/*.exe
+          if-no-files-found: error
+          retention-days: 30
