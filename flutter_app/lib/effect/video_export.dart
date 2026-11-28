@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:ffmpeg_kit_flutter_new_converter_gpl/ffmpeg_kit.dart';
@@ -22,7 +23,7 @@ Future<bool> _run(String command) async {
 Future<MediaResource> prepareVideo(MediaResource resource) async {
   final dir = await Directory.systemTemp.createTemp('led_video_');
   final pattern = p.join(dir.path, 'frame_%05d.png');
-  await _run('-y -i ${_q(resource.path)} -vf fps=30 -t 31 -vsync 0 -q:v 3 ${_q(pattern)}');
+  await _run('-y -i ${_q(resource.path)} -vf fps=30 -vsync 0 -q:v 3 ${_q(pattern)}');
   final files = dir
       .listSync()
       .whereType<File>()
@@ -32,12 +33,14 @@ Future<MediaResource> prepareVideo(MediaResource resource) async {
     ..sort();
   resource.frameFiles = files;
   resource.fileFps = 30;
+  // 预览最多保留 300 帧，按整段视频均匀抽稀，保持完整循环时长。
+  final step = math.max(1, (files.length / 300).ceil());
   final preview = <ui.Image>[];
-  for (var i = 0; i < files.length; i += 3) {
+  for (var i = 0; i < files.length; i += step) {
     preview.add(await decodeImageFile(files[i]));
   }
   resource.frames = preview;
-  resource.fps = 10;
+  resource.fps = 30 / step;
   resource.loading = false;
   return resource;
 }
