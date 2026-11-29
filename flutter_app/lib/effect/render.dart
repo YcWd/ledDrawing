@@ -9,8 +9,6 @@ const List<String> bars = ['#ffffff', '#ffe636', '#36e5ed', '#4cde72', '#ef4bca'
 
 ui.Color _hex(String value) => colorFromHex(value);
 
-ui.Offset _lerpOffset(ui.Offset a, ui.Offset b, double t) => ui.Offset(a.dx + (b.dx - a.dx) * t, a.dy + (b.dy - a.dy) * t);
-
 void _fitMedia(ui.Canvas canvas, ui.Image media, double width, double height, String fit, double zoom) {
   final sw = media.width.toDouble(), sh = media.height.toDouble();
   if (fit == 'stretch') {

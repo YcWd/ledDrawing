@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LED 钢结构绘图工具 · 效果图视频合成</title>
+  <meta name="description" content="面向 LED 屏体钢结构工程师的专业桌面工具：参数化钢结构绘图 + 多屏效果图/视频合成，离线导出 PNG、SVG、PDF 与 MP4/WebM 视频。" />
+  <meta name="theme-color" content="#0e0d2e" />
+  <style>
+    :root {
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+              "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      --display: -apple-system, BlinkMacSystemFont, "SF Pro Display",
+              "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      --ink: #fff;
+      --ink-2: rgba(255,255,255,.82);
+      --ink-3: rgba(255,255,255,.62);
+      --ink-4: rgba(255,255,255,.42);
+      --hair: rgba(255,255,255,.14);
+      --wall: #0e0d2e;
+      --accent: #0a7aff;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    html, body { margin: 0; }
+    body {
+      font-family: var(--font); color: var(--ink); background: var(--wall);
+      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: ""; position: fixed; top: 0; left: 0; right: 0;
+      height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(120% 80% at 50% -10%, #2a3a8a 0%, transparent 55%),
+        radial-gradient(90% 60% at 80% 110%, #1a1a4e 0%, transparent 60%),
+        radial-gradient(70% 50% at 10% 100%, #241a5c 0%, transparent 55%),
+        linear-gradient(180deg, #141138 0%, #0e0d2e 60%, #0b0a24 100%);
+    }
+    body::after {
+      content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      opacity: .03;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    a { color: inherit; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* 导航 */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(14,13,46,.65);
+      -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+      border-bottom: 1px solid var(--hair);
+    }
+    .nav-inner { display: flex; align-items: center; height: 60px; gap: 28px; }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+    .logo-mark {
+      width: 30px; height: 30px; border-radius: 8px; flex: none; display: grid; place-items: center;
+      background: linear-gradient(135deg, #2a3a8a, #1a1a4e);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+      font-family: var(--mono); font-size: 11px; font-weight: 600;
+    }
+    .nav-links { margin-left: auto; display: flex; align-items: center; gap: 24px; }
+    .nav-links a { color: var(--ink-2); font-size: 14px; text-decoration: none; transition: color .15s; }
+    .nav-links a:hover { color: var(--ink); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 44px; padding: 0 22px; border-radius: 999px;
+      font: 600 15px/1 var(--font); text-decoration: none; white-space: nowrap;
+      transition: transform .15s ease, filter .15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.primary { background: #fff; color: #16093f; }
+    .btn.primary:hover { filter: brightness(.94); }
+    .btn.glass {
+      background: rgba(255,255,255,.14); color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.2);
+      -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    }
+    .btn.glass:hover { background: rgba(255,255,255,.2); }
+    .btn .glyph { font-size: 17px; }
+
+    /* 首屏 */
+    .hero { padding: 72px 0 56px; text-align: center; }
+    .tipcap {
+      display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px;
+      background: rgba(160,160,255,.16);
+      -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.14);
+      font: 500 13px/1.2 var(--font); color: rgba(255,255,255,.88); white-space: nowrap;
+    }
+    .tipcap .dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; }
+    h1 {
+      font-family: var(--display); font-size: clamp(40px, 6.5vw, 68px);
+      line-height: 1.05; letter-spacing: -.03em; font-weight: 700; margin: 24px auto 18px; max-width: 20ch;
+    }
+    .hero-sub { font-size: 18px; line-height: 1.55; color: var(--ink-2); max-width: 50ch; margin: 0 auto 32px; }
+    .hero-cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .hero-meta { margin-top: 24px; font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
+
+    /* 首屏大图：软件窗口截图，深色 UI 融入壁纸 */
+    .hero-shot {
+      margin-top: 56px; position: relative; border-radius: 16px; overflow: hidden;
+      box-shadow: 0 40px 90px -20px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.22),
+                  0 0 60px -10px rgba(42,58,138,.5);
+    }
+    .hero-shot img { width: 100%; display: block; }
+    .hero-shot .shot-caption {
+      position: absolute; bottom: 16px; left: 16px; padding: 7px 14px; border-radius: 999px;
+      background: rgba(0,0,0,.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      font: 500 12px/1 var(--font); color: rgba(255,255,255,.9);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+    }
+
+    /* 数据条 */
+    .stat-band { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin: 48px 0 8px; }
+    .stat {
+      flex: 1; min-width: 150px; padding: 20px 22px; border-radius: 16px;
+      background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+      -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); text-align: center;
+    }
+    .stat b {
+      display: block; font-family: var(--display); font-size: 26px; font-weight: 700; letter-spacing: -.02em;
+      background: linear-gradient(180deg, #fff, rgba(255,255,255,.72));
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .stat span { color: var(--ink-3); font-size: 13px; }
+
+    /* 特性区：标题居中，图大而紧凑 */
+    .feature { padding: 56px 0; }
+    .feature-head { text-align: center; margin-bottom: 40px; }
+    .feature-head .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--accent); text-transform: uppercase; margin-bottom: 12px; }
+    .feature-head h2 { font-family: var(--display); font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -.02em; font-weight: 700; margin: 0 0 14px; }
+    .feature-head p { color: var(--ink-2); font-size: 17px; line-height: 1.6; max-width: 56ch; margin: 0 auto; }
+
+    .feature-row { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin-top: 48px; }
+    .feature-row.reverse { direction: rtl; }
+    .feature-row.reverse > * { direction: ltr; }
+    .feature-text .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; color: var(--accent); text-transform: uppercase; margin-bottom: 12px; }
+    .feature-text h3 { font-family: var(--display); font-size: clamp(22px, 3vw, 30px); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; margin: 0 0 14px; }
+    .feature-text p { color: var(--ink-2); font-size: 15.5px; line-height: 1.65; margin: 0; }
+    .feature-list { list-style: none; padding: 0; margin: 18px 0 0; }
+    .feature-list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; color: var(--ink-2); font-size: 14px; }
+    .feature-list li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+
+    /* 界面截图（深色）直接展示 */
+    .shot-ui { border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -18px rgba(0,0,0,.6), 0 0 0 1px var(--hair); }
+    .shot-ui img { width: 100%; display: block; }
+
+    /* 工程图纸（白底）装在图纸卡片里，带标题栏 */
+    .shot-doc {
+      border-radius: 14px; overflow: hidden; background: #fff;
+      box-shadow: 0 30px 60px -18px rgba(0,0,0,.6), 0 0 0 1px var(--hair);
+    }
+    .shot-doc .doc-bar {
+      display: flex; align-items: center; gap: 6px; padding: 10px 14px;
+      background: #f2f3f5; border-bottom: 1px solid #e2e4e8;
+    }
+    .shot-doc .doc-bar i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+    .shot-doc .doc-bar i:nth-child(1){background:#ff5f57}.shot-doc .doc-bar i:nth-child(2){background:#febc2e}.shot-doc .doc-bar i:nth-child(3){background:#28c840}
+    .shot-doc .doc-bar span { margin-left: 8px; font-size: 12px; color: #8a8a8e; font-family: var(--mono); }
+    .shot-doc img { width: 100%; display: block; }
+
+    /* 下载卡片 */
+    .download { padding: 72px 0; }
+    .download-card {
+      text-align: center; padding: 52px 40px; border-radius: 24px;
+      background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px var(--hair);
+      -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5);
+    }
+    .download-card h2 { font-family: var(--display); font-size: clamp(28px, 4vw, 38px); letter-spacing: -.02em; margin: 0 0 12px; font-weight: 700; }
+    .download-card .ver { font-family: var(--mono); color: #34d399; font-size: 15px; margin-bottom: 18px; }
+    .download-card p { color: var(--ink-2); max-width: 50ch; margin: 0 auto 30px; line-height: 1.65; }
+    .download-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .download-meta { margin-top: 24px; font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+
+    /* FAQ */
+    .faq { padding: 32px 0 88px; }
+    .faq h2 { font-family: var(--display); text-align: center; font-size: clamp(26px, 3.6vw, 34px); letter-spacing: -.02em; margin: 0 0 36px; }
+    .faq-item { border-top: 1px solid var(--hair); padding: 18px 4px; }
+    .faq-item:last-child { border-bottom: 1px solid var(--hair); }
+    .faq-item summary { cursor: pointer; list-style: none; font-weight: 600; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary::after { content: "+"; font-family: var(--mono); font-size: 20px; color: var(--ink-3); transition: transform .2s; flex: none; }
+    .faq-item[open] summary::after { transform: rotate(45deg); }
+    .faq-item p { color: var(--ink-2); line-height: 1.65; margin: 12px 0 0; font-size: 14.5px; }
+
+    footer { border-top: 1px solid var(--hair); padding: 44px 0; color: var(--ink-3); font-size: 13px; }
+    footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    footer .mono { font-family: var(--mono); letter-spacing: .02em; }
+
+    .reveal { opacity: 0; transform: translateY(22px); }
+    .reveal.in { opacity: 1; transform: none; transition: opacity .6s cubic-bezier(.16,1,.3,1), transform .6s cubic-bezier(.16,1,.3,1); }
+    .reveal.d1 { transition-delay: 70ms; }
+    .reveal.d2 { transition-delay: 140ms; }
+    .reveal.d3 { transition-delay: 210ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
+    @media (max-width: 800px) {
+      .feature-row, .feature-row.reverse { grid-template-columns: 1fr; gap: 28px; direction: ltr; }
+      .feature-row.reverse > * { direction: ltr; }
+      .nav-links a.hide-sm { display: none; }
+      .hero { padding-top: 56px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="wrap nav-inner">
+      <div class="logo"><div class="logo-mark">LED</div><span>LED 钢结构绘图工具</span></div>
+      <nav class="nav-links">
+        <a href="#features" class="hide-sm">功能</a>
+        <a href="#download" class="hide-sm">下载</a>
+        <a href="#faq" class="hide-sm">常见问题</a>
+        <a href="#download" class="btn primary" style="height:38px;padding:0 18px;font-size:14px;">免费下载</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <span class="tipcap reveal"><span class="dot"></span>v1.3.0 现已发布 · Windows &amp; macOS</span>
+        <h1 class="reveal d1">LED 钢结构绘图<br />与效果图视频合成</h1>
+        <p class="hero-sub reveal d2">面向 LED 屏体钢结构工程师的专业桌面工具。参数化生成钢结构图纸，多屏场景合成效果图与视频——全部计算与导出在本地完成，离线可用。</p>
+        <div class="hero-cta reveal d3">
+          <a href="#download" class="btn primary">下载 LED 工具<span class="glyph">↓</span></a>
+          <a href="#features" class="btn glass">了解功能</a>
+        </div>
+        <div class="hero-meta reveal d3">Windows x64 · macOS · 免费 · 无需联网</div>
+      </div>
+      <div class="wrap">
+        <div class="hero-shot reveal d2">
+          <img src="assets/text-controls.png" alt="LED 效果图视频工具界面" loading="eager" />
+          <span class="shot-caption">效果图视频工具 · 多屏编辑</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <div class="stat-band reveal">
+        <div class="stat"><b>16</b><span>种模组 / 箱体预设</span></div>
+        <div class="stat"><b>8</b><span>个独立屏体</span></div>
+        <div class="stat"><b>2560px</b><span>最高导出分辨率</span></div>
+        <div class="stat"><b>离线</b><span>全程本地运行</span></div>
+      </div>
+    </div>
+
+    <section class="feature" id="features">
+      <div class="wrap">
+        <div class="feature-head reveal">
+          <div class="eyebrow">Features</div>
+          <h2>从图纸到视频，一套工具完成</h2>
+          <p>绘图工具与效果图视频工具双工作台，各自独立保留编辑状态，切换不丢失。</p>
+        </div>
+
+        <!-- 1：界面截图 -->
+        <div class="feature-row reveal">
+          <div class="feature-text">
+            <div class="eyebrow">效果图视频工具</div>
+            <h3>多屏场景合成，实时预览</h3>
+            <p>上传本地背景图，屏内放图片、视频、文字或彩条。支持平面、弧形、折角、圆柱、自由形状，四角透视与网格节点变形。</p>
+            <ul class="feature-list">
+              <li>最多 8 个独立屏体，图层顺序调整</li>
+              <li>每屏独立位置、旋转、透明度、亮度</li>
+              <li>导出 PNG 或 MP4 / WebM 视频</li>
+            </ul>
+          </div>
+          <div class="shot-ui"><img src="assets/text-follow.png" alt="弧形屏文字跟随变形" loading="lazy" /></div>
+        </div>
+
+        <!-- 2：工程图纸 -->
+        <div class="feature-row reverse reveal">
+          <div class="feature-text">
+            <div class="eyebrow">参数化绘图</div>
+            <h3>16 种模组预设，生成完整钢结构图</h3>
+            <p>内置 16 种模组 / 箱体预设与自定义尺寸，支持横装、竖装。设置行列数、包边、内外框管材尺寸与壁厚，一键生成三种视图。</p>
+            <ul class="feature-list">
+              <li>完整图、模组排列图、钢结构图</li>
+              <li>物理宽高标注，理论用钢量估算</li>
+              <li>导出 PNG / SVG / PDF 图纸</li>
+            </ul>
+          </div>
+          <div class="shot-doc">
+            <div class="doc-bar"><i></i><i></i><i></i><span>LED 模组排列图 · 钢结构示意图</span></div>
+            <img src="assets/structure-hero.png" alt="LED 钢结构示意图" loading="lazy" />
+          </div>
+        </div>
+
+        <!-- 3：电源图纸 -->
+        <div class="feature-row reveal">
+          <div class="feature-text">
+            <div class="eyebrow">电源布线</div>
+            <h3>整屏供电分区，自动算线</h3>
+            <p>按箱体 / 分区规划整屏供电，自动计算电源数量、额定总功率与模组标称功耗。每组列数、功率限制均可约束，线路随布局自动重算。</p>
+            <ul class="feature-list">
+              <li>供电分区镜像重复，走线自动布局</li>
+              <li>电源数量、功率、功耗汇总</li>
+              <li>功率不足时自动减小分组容量</li>
+            </ul>
+          </div>
+          <div class="shot-doc">
+            <div class="doc-bar"><i></i><i></i><i></i><span>LED 电源连接图 · 供电分区</span></div>
+            <img src="assets/power-layout-hero.png" alt="LED 电源布局分区图" loading="lazy" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="download" id="download">
+      <div class="wrap">
+        <div class="download-card reveal">
+          <h2>下载 LED 钢结构绘图工具</h2>
+          <div class="ver">当前版本 v1.3.0 · 免费使用</div>
+          <p>Windows 版为安装程序，支持选择安装目录并创建快捷方式；macOS 版为磁盘映像（DMG）。程序启动后会自动检测新版本，发现更新可一键下载并升级。</p>
+          <div class="download-btns">
+            <a class="btn primary" href="/downloads/LED-Structure-Setup-1.3.0.exe" download>Windows 下载<span class="glyph">↓</span></a>
+            <a class="btn glass" href="/downloads/LED-Structure-1.3.0.dmg" download>macOS 下载<span class="glyph">↓</span></a>
+          </div>
+          <div class="download-meta">
+            <span>Windows x64 · 约 22.7 MB</span>
+            <span>macOS · 约 44.8 MB</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq" id="faq">
+      <div class="wrap">
+        <h2>常见问题</h2>
+        <div class="faq-item"><details><summary>这个工具是免费的吗？</summary><p>是的，完全免费使用，无需账号，无内购。在线升级也已内置，无需额外付费。</p></details></div>
+        <div class="faq-item"><details><summary>支持哪些平台？</summary><p>目前支持 Windows x64 与 macOS。两个平台功能一致，都包含钢结构绘图与效果图视频两套工作台。</p></details></div>
+        <div class="faq-item"><details><summary>导出的图纸和视频会上传云端吗？</summary><p>不会。所有计算、素材解码、合成与导出都在本地完成，素材与场景保留在当前会话内，不会上传到任何服务器。</p></details></div>
+        <div class="faq-item"><details><summary>如何更新到新版本？</summary><p>程序启动后会自动检测新版本，发现更新会弹窗提示，确认后自动下载安装包并拉起安装程序。也可在标题栏手动点击「检查更新」。</p></details></div>
+        <div class="faq-item"><details><summary>视频导出支持什么格式？</summary><p>支持 H.264 编码的 MP4 与 VP8 编码的 WebM，约 30fps、无声合成，可选 5 / 10 / 15 / 30 秒，按实际时长录制，支持取消。</p></details></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span class="mono">LED Structure Studio · led.dazit.top</span>
+      <span>© 2026 · 参数化绘图与场景合成工具</span>
+    </div>
+  </footer>
+
+  <script>
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.1 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+    document.querySelectorAll('.hero .reveal').forEach(el => el.classList.add('in'));
+  </script>
+</body>
+</html>

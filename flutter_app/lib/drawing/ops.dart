@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -10,7 +9,10 @@ const String colorFrame = '#666666';
 const String colorSteel = '#333333';
 const String colorDim = '#228822';
 
-ui.Color hexColor(String hex) => ui.Color(int.parse('FF${hex.replaceFirst('#', '')}', radix: 16));
+ui.Color hexColor(String hex) {
+  final value = hex == 'white' ? '#ffffff' : hex == 'black' ? '#000000' : hex;
+  return ui.Color(int.parse('FF${value.replaceFirst('#', '')}', radix: 16));
+}
 
 abstract class DrawOp {
   void toSvg(StringBuffer buffer);

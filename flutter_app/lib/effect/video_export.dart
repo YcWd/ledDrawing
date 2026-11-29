@@ -108,7 +108,6 @@ Future<VideoExportResult> exportVideo({
       for (final entry in resources.entries) {
         final copy = entry.value;
         if (usedVideos.contains(entry.key) && copy.frameFiles.isNotEmpty) {
-          final index = (time * copy.fileFps).floor() % copy.frameFiles.length;
           final frame = frameCache[entry.key];
           if (frame != null) {
             final r = MediaResource(id: copy.id, name: copy.name, kind: 'image', path: copy.path);
@@ -144,7 +143,7 @@ Future<VideoExportResult> exportVideo({
     return VideoExportResult(bytes, width, height);
   } finally {
     for (final image in frameCache.values) {
-      if (image is ui.Image) image.dispose();
+      image.dispose();
     }
     try {
       dir.deleteSync(recursive: true);

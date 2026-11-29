@@ -17,7 +17,10 @@ Future<Uint8List> renderPdf(DrawDoc doc) async {
   final font = PdfTtfFont(pdf, fontData);
   final scale = ptWidth / doc.width;
 
-  PdfColor color(String hex) => PdfColor.fromHex(hex);
+  PdfColor color(String hex) {
+    final value = hex == 'white' ? '#ffffff' : hex == 'black' ? '#000000' : hex;
+    return PdfColor.fromHex(value);
+  }
 
   void strokeLine(double x1, double y1, double x2, double y2, String hex, double width, bool dash) {
     g.setStrokeColor(color(hex));

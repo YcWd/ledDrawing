@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -37,11 +36,10 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
   final Map<int, MediaResource> _resources = {};
   final Map<String, TextEditingController> _c = {};
   int _selected = 1, _nextId = 2, _nextResource = 1, _loading = 0;
-  bool _playing = true, _mesh = false, _guides = true, _recording = false, _canceled = false;
+  bool _playing = true, _mesh = false, _guides = true, _recording = false, _canceled = false, _pngBusy = false;
   String _zoom = 'fit';
   double _time = 0, _lastFrame = 0, _progress = 0;
   Ticker? _ticker;
-  List<Handle> _handles = [];
   _DragState? _drag;
   String? _annotationMode;
   final List<Scene> _history = [], _future = [];
@@ -485,7 +483,7 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
       _notify('素材正在读取，请稍后导出。');
       return;
     }
-    setState(() => _recording = true);
+    setState(() => _pngBusy = true);
     try {
       final bytes = await _scenePngBytes();
       if (bytes == null) throw Exception('图片编码失败。');
@@ -494,7 +492,7 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
     } catch (e) {
       _notify('导出失败：$e', true);
     } finally {
-      setState(() => _recording = false);
+      if (mounted) setState(() => _pngBusy = false);
     }
   }
 
@@ -568,14 +566,14 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
         ),
       );
 
-  Widget _hint(String text) => Text(text, style: const TextStyle(fontSize: 10, color: Color(0xFF91A4C0), height: 1.8));
+  Widget _hint(String text) => Text(text, style: const TextStyle(fontSize: 10, color: kFaint, height: 1.8));
 
   Widget _leftPanel() {
     final s = _current;
     return _sidebar([
       _sideTitle('整体配置', 'SCENE'),
       PanelCard(title: '场景背景', children: [
-        SideButton('＋ 上传背景图片', onPressed: _pickBackground, color: const Color(0xFF19253C), textColor: const Color(0xFF91CCFF)),
+        SideButton('＋ 上传背景图片', onPressed: _pickBackground, color: kInset, textColor: kBlue),
         const SizedBox(height: 8),
         _hint(_resources[_scene.background]?.name ?? '纯色画布 · 请选择现场照片作为背景'),
         const SizedBox(height: 8),
@@ -740,7 +738,7 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
                       s == null
                           ? '暂无屏体，点击右侧添加'
                           : '${s.name} · ${shapeNames[s.shape]} · ${_mesh ? '拖动网格点局部变形' : '拖动四角调整形状'}',
-                      style: const TextStyle(fontSize: 10, color: Color(0xFF91A4C0)),
+                      style: const TextStyle(fontSize: 10, color: kFaint),
                     ),
                   ),
                   const Text('选择框与控制点不参与导出', style: TextStyle(fontSize: 10, color: Color(0xFF687F9F))),
@@ -784,9 +782,9 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
                 _syncControls();
               }),
               style: TextButton.styleFrom(
-                backgroundColor: item.id == _selected ? const Color(0xFF397DB9) : const Color(0xFF19253C),
+                backgroundColor: item.id == _selected ? kBlueDeep : kInset,
                 foregroundColor: item.id == _selected ? Colors.white : const Color(0xFFBED0E8),
-                side: const BorderSide(color: Color(0xFF435371)),
+                side: const BorderSide(color: kBorderStrong),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                 textStyle: const TextStyle(fontSize: 11),
@@ -818,7 +816,7 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
             const SizedBox(width: 6),
             Expanded(child: SideButton('复制', onPressed: s == null ? null : _duplicate)),
             const SizedBox(width: 6),
-            Expanded(child: SideButton('删除', onPressed: s == null ? null : _delete, textColor: const Color(0xFFFFB1B5))),
+            Expanded(child: SideButton('删除', onPressed: s == null ? null : _delete, textColor: kRed)),
           ]),
         ],
       ),
@@ -876,9 +874,9 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
                   });
                 },
                 style: TextButton.styleFrom(
-                  backgroundColor: s.content == content ? const Color(0xFF397DB9) : const Color(0xFF19253C),
+                  backgroundColor: s.content == content ? kBlueDeep : kInset,
                   foregroundColor: s.content == content ? Colors.white : const Color(0xFFBED0E8),
-                  side: const BorderSide(color: Color(0xFF435371)),
+                  side: const BorderSide(color: kBorderStrong),
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                   textStyle: const TextStyle(fontSize: 11),
@@ -887,7 +885,7 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
               )),
           ]),
           if (hasMedia) ...[
-            SideButton('＋ 上传屏内素材', onPressed: _pickMedia, textColor: const Color(0xFF91CCFF)),
+            SideButton('＋ 上传屏内素材', onPressed: _pickMedia, textColor: kBlue),
             const SizedBox(height: 8),
             _hint(_resources[s.resource]?.name ?? '尚未上传'),
             SelectField<String>(label: '填充方式', value: s.fit, items: const [
@@ -966,9 +964,9 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
               IconButton(onPressed: () => _fontStep(2), icon: const Icon(Icons.add, size: 16), color: kMuted,
                   constraints: const BoxConstraints(minWidth: 42, minHeight: 40)),
             ]),
-            Slider(value: s.fontSizePercent, min: 1, max: 200, activeColor: kBlue, onChanged: (v) {
+            Slider(value: s.fontSizePercent, min: 1, max: 200, divisions: 199, activeColor: kBlue, onChanged: (v) {
               _checkpoint();
-              setState(() => s.fontSizePercent = v);
+              setState(() => s.fontSizePercent = v.roundToDouble());
             }),
             _hint('字号百分比以屏体高度为基准；文字放不下时自动缩小，多行文字支持换行。'),
             SliderRow(label: '水平角度', value: s.textAngle, min: -180, max: 180, step: 0.5,
@@ -1048,9 +1046,9 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
             Expanded(child: TextButton(
               onPressed: () => setState(() => _annotationMode = mode),
               style: TextButton.styleFrom(
-                backgroundColor: _annotationMode == mode ? const Color(0xFF397DB9) : const Color(0xFF19253C),
+                backgroundColor: _annotationMode == mode ? kBlueDeep : kInset,
                 foregroundColor: const Color(0xFFBED0E8),
-                side: const BorderSide(color: Color(0xFF435371)),
+                side: const BorderSide(color: kBorderStrong),
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
                 textStyle: const TextStyle(fontSize: 11),
@@ -1084,10 +1082,10 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
           DropdownMenuItem(value: 'mp4', child: Text('MP4（H.264）')),
           DropdownMenuItem(value: 'webm', child: Text('WebM（VP8）')),
         ], onChanged: (v) => setState(() => _videoFormat = v ?? 'mp4')),
-        SideButton('↓ 导出 PNG', onPressed: _recording ? null : _exportPng,
-            color: const Color(0xFF358BDA), textColor: Colors.white, primary: true),
+        SideButton('↓ 导出 PNG', onPressed: _recording || _pngBusy ? null : _exportPng,
+            color: kAccent, textColor: const Color(0xFF201503), primary: true),
         SideButton('↓ 导出视频', onPressed: _recording ? null : _exportVideo,
-            color: const Color(0xFF358BDA), textColor: Colors.white, primary: true),
+            color: kAccent, textColor: const Color(0xFF201503), primary: true),
         _hint('视频：MP4 / WebM · 30fps · 无声合成\n按实际时长逐帧合成，导出时请保持程序运行。'),
       ]),
     ], left: false);
@@ -1098,9 +1096,9 @@ class _EffectScreenState extends State<EffectScreen> with TickerProviderStateMix
         child: TextButton(
           onPressed: onPressed,
           style: TextButton.styleFrom(
-            backgroundColor: active ? const Color(0xFF397DB9) : const Color(0xFF19253C),
-            foregroundColor: active ? Colors.white : const Color(0xFFBED0E8),
-            side: const BorderSide(color: Color(0xFF435371)),
+            backgroundColor: active ? kBlueDeep : kInset,
+            foregroundColor: active ? Colors.white : kTextSub,
+            side: const BorderSide(color: kBorderStrong),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
             textStyle: const TextStyle(fontSize: 11),

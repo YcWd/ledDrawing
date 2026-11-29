@@ -76,6 +76,13 @@ void main() {
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
   });
 
+  test('PNG 栅格化为有效图像', () async {
+    final doc = renderDrawing(computeModel(DrawParams()), 'combined');
+    final bytes = await doc.toPng(4800);
+    expect(bytes.length, greaterThan(5000));
+    expect(bytes.take(8).toList(), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  });
+
   test('曲面与四角变形坐标', () {
     final s = effect.ScreenConfig.create(1);
     final before = effect.surfacePoint(s, 0.5, 0.5);

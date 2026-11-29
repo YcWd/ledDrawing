@@ -257,7 +257,7 @@ ui.Offset surfacePoint(ScreenConfig s, double u, double v) {
   ]) {
     final offset = s.mesh['${col + item[0].toInt()},${row + item[1].toInt()}'];
     if (offset != null) {
-      final weight = (item[2] as num).toDouble();
+      final weight = item[2].toDouble();
       x += offset[0] * weight;
       y += offset[1] * weight;
     }

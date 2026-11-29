@@ -23,7 +23,7 @@ class PanelCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color,
-        border: Border.all(color: const Color(0xFF35435F)),
+        border: Border.all(color: kBorderStrong),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -31,7 +31,7 @@ class PanelCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFC5D4E8)))),
+              Expanded(child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kTextSub))),
               if (trailing != null) trailing!,
             ],
           ),
@@ -61,7 +61,7 @@ class FieldLabel extends StatelessWidget {
           child,
           if (hint != null) ...[
             const SizedBox(height: 5),
-            Text(hint!, style: const TextStyle(fontSize: 10, color: Color(0xFF91A4C0), height: 1.8)),
+            Text(hint!, style: const TextStyle(fontSize: 10, color: kFaint, height: 1.8)),
           ],
         ],
       ),
@@ -164,7 +164,7 @@ class SliderRow extends StatelessWidget {
         Row(
           children: [
             Expanded(child: Text(label, style: const TextStyle(fontSize: 11, color: kMuted))),
-            Text(displayed, style: const TextStyle(fontSize: 10, color: Color(0xFF6DBBFF))),
+            Text(displayed, style: const TextStyle(fontSize: 10, color: kBlue, fontFeatures: [FontFeature.tabularFigures()])),
           ],
         ),
         Slider(
@@ -200,7 +200,7 @@ class CheckRow extends StatelessWidget {
               child: Checkbox(value: value, onChanged: onChanged, activeColor: kBlue, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
             ),
             const SizedBox(width: 8),
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFFAEBFD6)))),
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 11, color: kTextSub))),
           ],
         ),
       ),
@@ -228,9 +228,9 @@ class SideButton extends StatelessWidget {
     return ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor: color ?? const Color(0xFF19253C),
-        foregroundColor: textColor ?? const Color(0xFFBED0E8),
-        side: primary ? null : const BorderSide(color: Color(0xFF435371)),
+        backgroundColor: color ?? kInset,
+        foregroundColor: textColor ?? kTextSub,
+        side: primary ? null : const BorderSide(color: kBorderStrong),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
         textStyle: const TextStyle(fontSize: 11),
@@ -276,8 +276,10 @@ class ColorField extends StatelessWidget {
             children: [
               Container(width: 26, height: 26, decoration: BoxDecoration(color: value, borderRadius: BorderRadius.circular(4))),
               const SizedBox(width: 6),
-              Text('#${value.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
-                  style: const TextStyle(fontSize: 11, color: kText)),
+              Flexible(
+                child: Text('#${value.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
+                    style: const TextStyle(fontSize: 11, color: kText), overflow: TextOverflow.ellipsis),
+              ),
             ],
           ),
         ),

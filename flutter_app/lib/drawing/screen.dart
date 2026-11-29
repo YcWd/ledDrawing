@@ -319,7 +319,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
   Widget _buildForm() {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: kPanel, border: Border.all(color: const Color(0xFF303E59)), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: kPanel, border: Border.all(color: kBorderStrong), borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -406,7 +406,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
                 Expanded(child: _field('powerGroupColumns', '每组横向最多列数')),
               ]),
               const Text('在最多3列宽的区域内按相邻模组分组，功率不足时减少数量，区域尾组独立配置。电源符号固定大小，线路按实际模组位置计算；设为1列可使用竖向分组。',
-                  style: TextStyle(fontSize: 10, color: Color(0xFF91A4C0), height: 1.8)),
+                  style: TextStyle(fontSize: 10, color: kFaint, height: 1.8)),
             ],
           ),
           ),
@@ -424,7 +424,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
                 const SizedBox(width: 10),
                 Expanded(child: _field('mh', '模组高度', unit: 'mm')),
               ]),
-              const Text('填写横装尺寸，竖装时自动交换宽高', style: TextStyle(fontSize: 10, color: Color(0xFF91A4C0))),
+              const Text('填写横装尺寸，竖装时自动交换宽高', style: TextStyle(fontSize: 10, color: kFaint)),
               const SizedBox(height: 12),
               const Text('内框管', style: TextStyle(fontSize: 12, color: kText)),
               Row(children: [
@@ -448,7 +448,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
                 Expanded(child: _field('wtFrame', '壁厚', unit: 'mm')),
               ]),
               const Text('理论米重 = 2 × 壁厚 ×（宽 + 高 − 2 × 壁厚）× 0.00785 kg/m',
-                  style: TextStyle(fontSize: 10, color: Color(0xFF91A4C0), height: 1.8)),
+                  style: TextStyle(fontSize: 10, color: kFaint, height: 1.8)),
             ],
           ),
           ),
@@ -461,12 +461,13 @@ class _DrawingScreenState extends State<DrawingScreen> {
           ElevatedButton(
             onPressed: _generate,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2C507A),
-              foregroundColor: const Color(0xFFD3EAFF),
+              backgroundColor: kAccent,
+              foregroundColor: const Color(0xFF201503),
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
-            child: const Text('ϟ  生成图纸', style: TextStyle(fontSize: 13)),
+            child: const Text('ϟ  生成图纸'),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
@@ -498,7 +499,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
     final doc = _doc;
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: kPanel, border: Border.all(color: const Color(0xFF303E59)), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: kPanel, border: Border.all(color: kBorderStrong), borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -520,8 +521,8 @@ class _DrawingScreenState extends State<DrawingScreen> {
                   child: ElevatedButton(
                     onPressed: () => _switchView(view),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _view == view ? const Color(0xFF2C507A) : Colors.transparent,
-                      foregroundColor: _view == view ? const Color(0xFFD3EAFF) : kMuted,
+                      backgroundColor: _view == view ? kBlueDeep : Colors.transparent,
+                      foregroundColor: _view == view ? const Color(0xFFD6E9FF) : kMuted,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
@@ -556,7 +557,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
           ),
           Container(
             height: 360,
-            decoration: BoxDecoration(color: const Color(0xFF111B2E), borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: kCanvas, borderRadius: BorderRadius.circular(8), border: Border.all(color: kBorder)),
             child: doc == null
                 ? Center(child: Text(_error.isEmpty ? '等待生成图纸' : _error, style: TextStyle(fontSize: 12, color: _error.isEmpty ? kMuted : Colors.redAccent)))
                 : LayoutBuilder(
@@ -588,12 +589,12 @@ class _DrawingScreenState extends State<DrawingScreen> {
           const Divider(color: kBorder, height: 24),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('导出当前图纸', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    Text('白色背景 · SVG 矢量图片', style: TextStyle(fontSize: 10, color: kMuted)),
+                    const Text('导出当前图纸', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text('${_viewNames[_view]} · 白色背景 · SVG 矢量图片', style: const TextStyle(fontSize: 10, color: kMuted)),
                   ],
                 ),
               ),
@@ -616,7 +617,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
             children: [
               SideButton('↓ 导出 SVG', onPressed: _exporting ? null : () => _export('svg')),
               SideButton('↓ 导出 PNG', onPressed: _exporting ? null : () => _export('png')),
-              SideButton('↓ 导出 PDF', onPressed: _exporting ? null : () => _export('pdf'), color: const Color(0xFFBF5B37), textColor: Colors.white),
+              SideButton('↓ 导出 PDF', onPressed: _exporting ? null : () => _export('pdf'), color: kAccentDeep, textColor: Colors.white),
             ],
           ),
         ],
@@ -628,7 +629,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
     final model = _model;
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: kPanel, border: Border.all(color: const Color(0xFF303E59)), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: kPanel, border: Border.all(color: kBorderStrong), borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -656,9 +657,13 @@ class _DrawingScreenState extends State<DrawingScreen> {
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: [
-                            Flexible(child: Text(stat[1], style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kText), overflow: TextOverflow.ellipsis)),
+                            Flexible(
+                              child: Text(stat[1],
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kText, fontFeatures: [FontFeature.tabularFigures()]),
+                                  overflow: TextOverflow.ellipsis),
+                            ),
                             const SizedBox(width: 3),
-                            Text(stat[2], style: const TextStyle(fontSize: 10, color: kMuted)),
+                            Text(stat[2], style: const TextStyle(fontSize: 10, color: kFaint)),
                           ],
                         ),
                       ],
@@ -672,15 +677,17 @@ class _DrawingScreenState extends State<DrawingScreen> {
               children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('理论总用钢量', style: TextStyle(fontSize: 10, color: kMuted)),
-                  Text('${model.weight.toStringAsFixed(1)} kg', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kBlue)),
+                  Text('${model.weight.toStringAsFixed(1)} kg',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kAccent, fontFeatures: [FontFeature.tabularFigures()])),
                 ])),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('折合吨位', style: TextStyle(fontSize: 10, color: kMuted)),
-                  Text('${(model.weight / 1000).toStringAsFixed(3)} t', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kBlue)),
+                  Text('${(model.weight / 1000).toStringAsFixed(3)} t',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kAccent, fontFeatures: [FontFeature.tabularFigures()])),
                 ])),
               ],
             ),
-          const Text('按钢材密度 7850kg/m³ 估算，不含焊缝、连接件与下料损耗。', style: TextStyle(fontSize: 10, color: kMuted)),
+          const Text('按钢材密度 7850kg/m³ 估算，不含焊缝、连接件与下料损耗。', style: TextStyle(fontSize: 10, color: kFaint)),
         ],
       ),
     );

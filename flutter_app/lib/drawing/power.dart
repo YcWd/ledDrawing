@@ -172,7 +172,11 @@ DrawDoc renderPower(DrawModel model) {
 
   void path(String d, String color) {
     // 支路均为正交折线，解析 M/V/H 后转为线段。
-    final tokens = d.split(RegExp(r'\s+'));
+    // 路径字符串可能是 "M123 456V789"，先把命令字母拆成独立 token。
+    final tokens = d
+        .replaceAllMapped(RegExp(r'([MVH])'), (match) => ' ${match.group(1)} ')
+        .trim()
+        .split(RegExp(r'\s+'));
     var x = 0.0, y = 0.0;
     for (var i = 0; i < tokens.length; i++) {
       final t = tokens[i];
@@ -210,7 +214,7 @@ DrawDoc renderPower(DrawModel model) {
         path(route, '#db19e9');
       }
       for (final module in branch.modules) {
-        final row = module ~/ p.cols, col = module % p.cols;
+        final row = module ~/ p.cols;
         final my = grid.top + (row + 0.5) * grid.cellHeight;
         line(branch.terminalX, my, branch.busX, my);
       }
