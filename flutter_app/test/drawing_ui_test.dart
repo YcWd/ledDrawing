@@ -59,7 +59,7 @@ void main() {
   testWidgets('默认状态与生成/待生成状态切换', (tester) async {
     await pumpApp(tester);
     expect(find.text('● 已生成'), findsOneWidget);
-    expect(find.textContaining('1920'), findsWidgets);
+    expect(find.textContaining('7040'), findsWidgets);
 
     await tester.enterText(find.byType(TextField).first, '8');
     await tester.pumpAndSettle();
@@ -91,7 +91,7 @@ void main() {
     await tester.tap(find.text('↺ 恢复默认参数'));
     await tester.pumpAndSettle();
     expect(find.text('● 已生成'), findsOneWidget);
-    expect(find.text('10'), findsWidgets);
+    expect(find.text('22'), findsWidgets);
   });
 
   testWidgets('导出 SVG 写入所选路径', (tester) async {
@@ -102,7 +102,7 @@ void main() {
     final file = File(fake.path!);
     expect(file.existsSync(), isTrue);
     expect(file.readAsStringSync(), contains('<svg'));
-    expect(file.readAsStringSync(), contains('整屏尺寸 1920×1920mm'));
+    expect(file.readAsStringSync(), contains('整屏尺寸 7040×3840mm'));
   });
 
   testWidgets('导出 PNG 请求 .png 保存对话框', (tester) async {

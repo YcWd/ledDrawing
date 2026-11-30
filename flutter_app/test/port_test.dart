@@ -8,14 +8,14 @@ import 'package:led_structure_studio/effect/model.dart' as effect;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('默认参数与原版一致', () {
+  test('默认参数与参考基准一致', () {
     final model = computeModel(DrawParams());
-    expect(model.width, 1920);
-    expect(model.height, 1920);
-    expect(model.outerWidth, 2020);
-    expect(model.outerHeight, 2020);
-    expect(model.resolution, '640×640');
-    expect(model.weight.toStringAsFixed(1), '41.5');
+    expect(model.width, 7040);
+    expect(model.height, 3840);
+    expect(model.outerWidth, 7140);
+    expect(model.outerHeight, 3940);
+    expect(model.resolution, '3784×2064');
+    expect(model.weight.toStringAsFixed(1), '144.7');
   });
 
   test('竖装与内嵌式口径', () {
@@ -60,7 +60,7 @@ void main() {
     expect(doc.height > 540, isTrue);
     final svg = doc.toSvg();
     expect(svg, contains('<svg'));
-    expect(svg, contains('整屏尺寸 1920×1920mm'));
+    expect(svg, contains('整屏尺寸 7040×3840mm'));
     expect(svg, contains('marker-start="url(#arrow)"'));
   });
 

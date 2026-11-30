@@ -53,13 +53,13 @@ class DrawParams {
   int powerGroupColumns;
 
   DrawParams({
-    this.preset = '6',
+    this.preset = '2',
     this.vertical = false,
-    this.cols = 10,
-    this.rows = 10,
+    this.cols = 22,
+    this.rows = 24,
     this.gap = 50,
-    this.mw = 192,
-    this.mh = 192,
+    this.mw = 320,
+    this.mh = 160,
     this.tubeW = 40,
     this.tubeH = 20,
     this.frameW = 50,

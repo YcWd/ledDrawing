@@ -1,7 +1,7 @@
 ; LED 钢结构绘图工具 Windows 安装包（Inno Setup 6）
 
 #ifndef AppVersion
-  #define AppVersion "1.3.0"
+  #define AppVersion "1.3.1"
 #endif
 
 #ifndef SourceDir

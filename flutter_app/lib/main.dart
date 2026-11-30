@@ -8,7 +8,7 @@ import 'services/window_controls.dart';
 import 'theme.dart';
 
 /// 本地版本号。与 pubspec.yaml 的 version 保持一致，发版时同步更新。
-const String kAppVersion = '1.3.0';
+const String kAppVersion = '1.3.1';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +31,7 @@ class _LedAppState extends State<LedApp> {
   double _downloadProgress = 0;
   StreamSubscription<UpdateResult>? _updateSub;
   Timer? _timer;
+  Timer? _updateTimer;
 
   @override
   void initState() {
@@ -41,12 +42,13 @@ class _LedAppState extends State<LedApp> {
     });
     _updateSub = Updater.instance.results.listen(_onUpdateResult);
     // 启动后静默检测一次新版本（延迟 2 秒，避免抢占首帧）。
-    Timer(const Duration(seconds: 2), () => _checkUpdate(silent: true));
+    _updateTimer = Timer(const Duration(seconds: 2), () => _checkUpdate(silent: true));
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _updateTimer?.cancel();
     _updateSub?.cancel();
     Updater.instance.dispose();
     super.dispose();
