@@ -4,7 +4,7 @@
     "downloadUrl": "https://dl.dazit.top/LED-Structure-Setup-1.3.1.exe"
   },
   "macos": {
-    "downloadUrl": "https://dl.dazit.top/downloads/LED-Structure-1.3.1.dmg"
+    "downloadUrl": "https://dl.dazit.top/LED-Structure-1.3.1.dmg"
   },
   "notes": "1.3.1 版本：默认参数调整为 P1.86 / 22列×24行 / 320×160mm 参考基准；双工作台（钢结构绘图 + 效果图视频），支持本地导出 PNG/SVG/PDF 与 MP4/WebM 视频。",
   "publishedAt": "2026-11-30"
