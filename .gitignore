@@ -1,4 +1,25 @@
 node_modules/
 release/
+/frontend/dist-windows/
+
+# Test and verification output
 test-output/
-/dist-windows/
+coverage/
+/outputs/
+/frontend/outputs/
+/frontend/output/
+
+# Local temporary files
+tmp/
+temp/
+/.tmp/*
+!/.tmp/.gitkeep
+.DS_Store
+/.idea/
+/.workbuddy/
+/tests/
+/docs/
+
+# Cloudflare local state and credentials
+.wrangler/
+.dev.vars*
