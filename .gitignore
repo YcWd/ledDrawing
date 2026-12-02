@@ -8,7 +8,9 @@ coverage/
 /outputs/
 /frontend/outputs/
 /frontend/output/
-
+/frontend/flutter_app/test/
+/frontend/test/
+/backend/test/
 # Local temporary files
 tmp/
 temp/
