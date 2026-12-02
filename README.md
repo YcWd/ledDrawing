@@ -110,6 +110,8 @@ npm test
 
 开发机可以跨项目共用 Flutter/Dart 和 Node.js SDK。项目依赖及其版本由各模块的清单和锁文件管理。现有 Electron 依赖使用 `frontend/package-lock.json`，Flutter 使用 `frontend/flutter_app/pubspec.lock`。后端在 `backend/` 单独管理 Wrangler 和测试依赖的版本。
 
+Flutter 桌面端以 Flutter 3.50.1 stable 为开发和 Windows 构建基准。使用独立 SDK 时，将该版本的 `bin` 放在当前终端的 `PATH` 最前面。进入 `frontend/flutter_app` 后运行 `flutter --version` 和 `flutter pub get`。
+
 参考网站：https://www.gjgds.com/steel/
 
 效果工具交互参考：https://www.gjgds.com/effect/ （程序不加载该网站，素材与导出均为本地处理）。
