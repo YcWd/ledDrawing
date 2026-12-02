@@ -1,0 +1,2 @@
+id,name,currency,priority,roles
+verified-procurement,审核后的人民币采购价,CNY,10,admin

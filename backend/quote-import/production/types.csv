@@ -1,0 +1,5 @@
+id,name,sortOrder
+indoor,室内,10
+outdoor,户外,20
+flex,软模组,30
+cob,COB,40

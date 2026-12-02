@@ -1,0 +1,286 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+class CloudError implements Exception {
+  const CloudError(this.status, this.code);
+  final int status;
+  final String code;
+}
+
+class CloudProject {
+  const CloudProject(this.id, this.name, this.formatVersion, this.fileVersion);
+  factory CloudProject.fromJson(Map<String, dynamic> data) => CloudProject(
+    data['id'] as String,
+    data['name'] as String,
+    data['formatVersion'] as int,
+    data['fileVersion'] as int,
+  );
+
+  final String id;
+  final String name;
+  final int formatVersion;
+  final int fileVersion;
+
+  static String newId() {
+    final random = Random.secure();
+    final bytes = List.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+}
+
+class CloudProjects {
+  CloudProjects({Uri? base, FlutterSecureStorage? storage})
+    : _base = base ?? Uri.parse('https://led.dazit.top/api/v1/'),
+      _storage =
+          storage ??
+          const FlutterSecureStorage(
+            mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+          );
+
+  static const _sessionKey = 'led-drawing.cloud.session.v1';
+  static const maxFileBytes = 8 * 1024 * 1024;
+  final Uri _base;
+  final FlutterSecureStorage _storage;
+  String? _token;
+  int _expiry = 0;
+  String? username;
+  String? userId;
+
+  Future<({Uint8List bytes, Map<String, String> headers})> _request(
+    String path, {
+    String method = 'GET',
+    List<int>? body,
+    Map<String, String> headers = const {},
+    bool authenticated = true,
+  }) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    try {
+      return await (() async {
+        final request = await client.openUrl(method, _base.resolve(path));
+        request.followRedirects = false;
+        if (authenticated) {
+          final token = _token;
+          if (token == null) throw const CloudError(401, 'UNAUTHENTICATED');
+          request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+        }
+        headers.forEach(request.headers.set);
+        if (body != null) {
+          request.contentLength = body.length;
+          request.add(body);
+        }
+        final response = await request.close();
+        final buffer = BytesBuilder(copy: false);
+        await for (final chunk in response) {
+          if (buffer.length + chunk.length > maxFileBytes) {
+            throw const CloudError(413, 'PROJECT_TOO_LARGE');
+          }
+          buffer.add(chunk);
+        }
+        final bytes = buffer.takeBytes();
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          String code = 'REQUEST_FAILED';
+          try {
+            code = _json(bytes)['error']['code'] as String;
+          } on Object {
+            // An upstream error can have a non-JSON body.
+          }
+          throw CloudError(response.statusCode, code);
+        }
+        final responseHeaders = <String, String>{};
+        response.headers.forEach(
+          (name, values) => responseHeaders[name] = values.join(','),
+        );
+        return (bytes: bytes, headers: responseHeaders);
+      })().timeout(const Duration(seconds: 25));
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static Map<String, dynamic> _json(List<int> body) =>
+      jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+
+  void _setUser(Map<String, dynamic> data) {
+    username = data['username'] as String;
+    userId = data['id'] as String;
+  }
+
+  Future<void> _acceptSession(Map<String, dynamic> data) async {
+    final token = data['token'] as String;
+    final expiry = data['expiresAt'] as int;
+    await _storage.write(key: _sessionKey, value: jsonEncode([token, expiry]));
+    _token = token;
+    _expiry = expiry;
+  }
+
+  Future<void> restore() async {
+    final encoded = await _storage.read(key: _sessionKey);
+    if (encoded == null) return;
+    final data = jsonDecode(encoded) as List<dynamic>;
+    _token = data[0] as String;
+    _expiry = data[1] as int;
+    try {
+      await _refreshIfNeeded();
+      _setUser(
+        _json((await _request('me')).bytes)['user'] as Map<String, dynamic>,
+      );
+    } on CloudError catch (error) {
+      if (error.status != 401) rethrow;
+      await _clearSession();
+    }
+  }
+
+  Future<void> authenticate(
+    String username,
+    String password, {
+    required bool register,
+  }) async {
+    final response = await _request(
+      register ? 'auth/register' : 'auth/login',
+      method: 'POST',
+      body: utf8.encode(
+        jsonEncode({'username': username, 'password': password}),
+      ),
+      headers: {'Content-Type': 'application/json'},
+      authenticated: false,
+    );
+    final data = _json(response.bytes);
+    await _acceptSession(data);
+    _setUser(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<void> _clearSession() async {
+    await _storage.delete(key: _sessionKey);
+    _token = null;
+    _expiry = 0;
+    username = null;
+    userId = null;
+  }
+
+  Future<void> signOut() async {
+    try {
+      await _request('auth/logout', method: 'POST');
+    } on CloudError catch (error) {
+      if (error.status != 401) rethrow;
+    } finally {
+      await _clearSession();
+    }
+  }
+
+  Future<void> _refreshIfNeeded() async {
+    final remaining = _expiry - DateTime.now().millisecondsSinceEpoch;
+    if (remaining > const Duration(minutes: 5).inMilliseconds) return;
+    if (remaining <= 0) throw const CloudError(401, 'UNAUTHENTICATED');
+    await _acceptSession(
+      _json((await _request('auth/refresh', method: 'POST')).bytes),
+    );
+  }
+
+  Future<T> _withSession<T>(Future<T> Function() operation) async {
+    try {
+      await _refreshIfNeeded();
+      return await operation();
+    } on CloudError catch (error) {
+      if (error.status == 401) await _clearSession();
+      rethrow;
+    }
+  }
+
+  Future<({List<CloudProject> projects, String? nextCursor})> list({
+    String? after,
+  }) => _withSession(() async {
+    final query = after == null
+        ? ''
+        : '?after=${Uri.encodeQueryComponent(after)}';
+    final data = _json((await _request('projects$query')).bytes);
+    return (
+      projects: (data['projects'] as List)
+          .cast<Map<String, dynamic>>()
+          .map(CloudProject.fromJson)
+          .toList(),
+      nextCursor: data['nextCursor'] as String?,
+    );
+  });
+
+  Future<({CloudProject project, Uint8List bytes})> open(String id) =>
+      _withSession(() async {
+        final result = await _request('projects/${Uri.encodeComponent(id)}');
+        final h = result.headers;
+        return (
+          project: CloudProject(
+            id,
+            Uri.decodeComponent(h['x-project-name']!),
+            int.parse(h['x-project-format']!),
+            int.parse(h['x-project-file-version']!),
+          ),
+          bytes: result.bytes,
+        );
+      });
+
+  Future<CloudProject> save(CloudProject draft, Uint8List bytes) =>
+      _withSession(() async {
+        if (bytes.length > maxFileBytes) {
+          throw const CloudError(413, 'PROJECT_TOO_LARGE');
+        }
+        final result = await _request(
+          'projects/${Uri.encodeComponent(draft.id)}',
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'X-Project-Name': Uri.encodeComponent(draft.name),
+            'X-Project-Format': '${draft.formatVersion}',
+            'X-Project-Base-Version': '${draft.fileVersion}',
+          },
+          body: bytes,
+        );
+        return CloudProject.fromJson(
+          _json(result.bytes)['project'] as Map<String, dynamic>,
+        );
+      });
+  static const quoteChannel = String.fromEnvironment(
+    'QUOTE_CHANNEL',
+    defaultValue: 'production',
+  );
+
+  Future<Map<String, dynamic>> quoteJson(
+    String path, {
+    Map<String, String> query = const {},
+    Map<String, dynamic>? body,
+    String? idempotencyKey,
+    bool useSession = false,
+    bool requireSession = false,
+  }) async {
+    final uri = Uri(
+      path: 'quote/$path',
+      queryParameters: {...query, 'channel': quoteChannel},
+    );
+    final authorized = requireSession || (useSession && _token != null);
+    Future<Map<String, dynamic>> load() async => _json(
+      (await _request(
+        uri.toString(),
+        method: body == null ? 'GET' : 'POST',
+        body: body == null ? null : utf8.encode(jsonEncode(body)),
+        headers: {
+          if (body != null) 'Content-Type': 'application/json',
+          if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
+        },
+        authenticated: authorized,
+      )).bytes,
+    );
+    return authorized ? _withSession(load) : load();
+  }
+
+  Future<Uint8List> exportQuote(String id) => _withSession(
+    () async => (await _request(
+      'quote/quotes/${Uri.encodeComponent(id)}/export?format=xlsx',
+    )).bytes,
+  );
+}

@@ -2,6 +2,14 @@ name: Windows 安装包
 
 on:
   workflow_dispatch:
+    inputs:
+      quote_channel:
+        description: 报价目录通道
+        type: choice
+        options:
+          - production
+          - demo
+        default: production
 
 jobs:
   build-windows-installer:
@@ -19,12 +27,20 @@ jobs:
           cache: true
 
       - name: 拉取依赖
-        working-directory: flutter_app
+        working-directory: frontend/flutter_app
         run: flutter pub get
+
+      - name: 验证 Flutter 与 Windows 凭据存储
+        working-directory: frontend/flutter_app
+        run: |
+          flutter test --no-pub
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter test --no-pub -d windows integration_test/cloud_credentials_test.dart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: 读取版本号
         id: version
-        working-directory: flutter_app
+        working-directory: frontend/flutter_app
         shell: pwsh
         run: |
           $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\d+\.\d+\.\d+)').Matches[0].Groups[1].Value
@@ -33,14 +49,16 @@ jobs:
           Write-Host "版本：$v"
 
       - name: 构建 Release
-        working-directory: flutter_app
-        run: flutter build windows --release --build-name ${{ steps.version.outputs.name }}
+        working-directory: frontend/flutter_app
+        env:
+          LED_QUOTE_CHANNEL: ${{ inputs.quote_channel }}
+        run: flutter build windows --release --build-name ${{ steps.version.outputs.name }} --dart-define=QUOTE_CHANNEL=$env:LED_QUOTE_CHANNEL
 
       - name: 安装 Inno Setup
         run: choco install innosetup --yes --no-progress
 
       - name: 编译安装包
-        working-directory: flutter_app
+        working-directory: frontend/flutter_app
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -52,7 +70,7 @@ jobs:
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: led-structure-windows-${{ steps.version.outputs.name }}
-          path: dist-windows/*.exe
+          name: led-structure-windows-${{ steps.version.outputs.name }}-${{ inputs.quote_channel }}
+          path: frontend/dist-windows/*.exe
           if-no-files-found: error
           retention-days: 30

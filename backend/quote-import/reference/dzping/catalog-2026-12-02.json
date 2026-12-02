@@ -1,0 +1,4006 @@
+{
+  "collectedDate": "2026-12-02",
+  "timezone": "Asia/Shanghai",
+  "source": {
+    "page": "https://www.dzping.com/wzw_ledbaojia.html",
+    "publicQuoteScript": "https://www.dzping.com/static/plugins/wzw_ledbaojia/js/index/quote.js?v=1794882858",
+    "models": {
+      "method": "GET",
+      "url": "https://www.dzping.com/wzw_ledbaojia-Index-GetModels.html",
+      "queryFields": [
+        "brand_id",
+        "ptype_tag_id"
+      ]
+    },
+    "specifications": {
+      "method": "POST",
+      "url": "https://www.dzping.com/wzw_ledbaojia-index-getgoodsspecs.html",
+      "formField": "goods_id"
+    },
+    "parameters": {
+      "method": "POST",
+      "url": "https://www.dzping.com/wzw_ledbaojia-Index-GetGoodsParams.html",
+      "formField": "goods_ids"
+    },
+    "session": "anonymous",
+    "quotePriceVisible": false
+  },
+  "moduleTypes": [
+    {
+      "key": "6",
+      "name": "室内"
+    },
+    {
+      "key": "7",
+      "name": "户外"
+    },
+    {
+      "key": "8",
+      "name": "软模组"
+    },
+    {
+      "key": "9",
+      "name": "COB"
+    }
+  ],
+  "moduleBrands": [
+    {
+      "id": "32",
+      "name": "海佳彩亮"
+    },
+    {
+      "id": "34",
+      "name": "强力巨彩"
+    }
+  ],
+  "moduleModels": {
+    "6": {
+      "32": [
+        {
+          "id": "111",
+          "brand_id": "32",
+          "title": "海佳彩亮真彩王D系列高刷D2.5室内LED显示屏P2.5全彩单元板模组",
+          "model": "室内D2.5高刷",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 128,
+          "pixel_height": 64,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮真彩王D系列高刷D2.5室内LED显示屏P2.5全彩单元板模组",
+          "model_no": "室内D2.5高刷",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-111.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2.5mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "128*64"
+            },
+            {
+              "name": "像素密度",
+              "value": "160000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "112",
+          "brand_id": "32",
+          "title": "海佳彩亮P3室内全彩LED显示屏，P3单元模组Q3表贴全彩单元板，适用于舞台大屏显示",
+          "model": "室内P3（192*192）",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 192,
+          "board_height": 192,
+          "pixel_width": 64,
+          "pixel_height": 64,
+          "size_value": "192mm*192mm",
+          "name": "海佳彩亮P3室内全彩LED显示屏，P3单元模组Q3表贴全彩单元板，适用于舞台大屏显示",
+          "model_no": "室内P3（192*192）",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-112.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "3mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "64*64"
+            },
+            {
+              "name": "像素密度",
+              "value": "111111Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "192mm*192mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "113",
+          "brand_id": "32",
+          "title": "海佳彩亮LED显示屏室内D2.0小间距全彩模组P2表贴高刷3840Hz单元板，室内高清LED显示屏模组 现货批发",
+          "model": "室内D2.0高刷",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 160,
+          "pixel_height": 80,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮LED显示屏室内D2.0小间距全彩模组P2表贴高刷3840Hz单元板，室内高清LED显示屏模组 现货批发",
+          "model_no": "室内D2.0高刷",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-113.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "160*80"
+            },
+            {
+              "name": "像素密度",
+              "value": "250000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "115",
+          "brand_id": "32",
+          "title": "海佳彩亮/CAI LIANG真彩王D1.86室内全彩LED单元板 P1.8小间距高刷新全彩显示屏",
+          "model": "室内D1.8高刷",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 172,
+          "pixel_height": 86,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮/CAI LIANG真彩王D1.86室内全彩LED单元板 P1.8小间距高刷新全彩显示屏",
+          "model_no": "室内D1.8高刷",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-115.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.86mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "172*86"
+            },
+            {
+              "name": "像素密度",
+              "value": "288906Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "116",
+          "brand_id": "32",
+          "title": "海佳彩亮真彩王D1.53室内全彩超清小间距LED显示屏P1.5无缝拼接大屏",
+          "model": "室内D1.53高刷",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 208,
+          "pixel_height": 104,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮真彩王D1.53室内全彩超清小间距LED显示屏P1.5无缝拼接大屏",
+          "model_no": "室内D1.53高刷",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "",
+          "sourceUrl": "https://www.dzping.com/goods-116.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.538mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "208*104"
+            },
+            {
+              "name": "像素密度",
+              "value": "422500Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "117",
+          "brand_id": "32",
+          "title": "海佳彩亮真彩王D1.25室内全彩LED显示屏单元板模组 P1.2小间距显示屏",
+          "model": "室内D1.25高刷",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 256,
+          "pixel_height": 128,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮真彩王D1.25室内全彩LED显示屏单元板模组 P1.2小间距显示屏",
+          "model_no": "室内D1.25高刷",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB320",
+          "sourceUrl": "https://www.dzping.com/goods-117.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.25mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "256*128"
+            },
+            {
+              "name": "像素密度",
+              "value": "640000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB320"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "142",
+          "brand_id": "32",
+          "title": "CAILIANG海佳彩亮P4室内全彩LED显示屏，P4模组室内单元板大板，KTV酒吧适用",
+          "model": "室内P4（256*256）",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 256,
+          "board_height": 256,
+          "pixel_width": 64,
+          "pixel_height": 64,
+          "size_value": "256mm*256mm",
+          "name": "CAILIANG海佳彩亮P4室内全彩LED显示屏，P4模组室内单元板大板，KTV酒吧适用",
+          "model_no": "室内P4（256*256）",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "",
+          "sourceUrl": "https://www.dzping.com/goods-142.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "4mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "64*64"
+            },
+            {
+              "name": "像素密度",
+              "value": "62500Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "256mm*256mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内/半户外"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "218",
+          "brand_id": "32",
+          "title": "海佳彩亮室内D系列真彩王D4单元板，室内全彩LED显示屏模组",
+          "model": "室内D4",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "1",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 80,
+          "pixel_height": 40,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮室内D系列真彩王D4单元板，室内全彩LED显示屏模组",
+          "model_no": "室内D4",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-218.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "4"
+            },
+            {
+              "name": "分辨率",
+              "value": "80*40"
+            },
+            {
+              "name": "像素密度",
+              "value": "62500Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": [
+            {
+              "spec_base_id": "9283",
+              "price": null,
+              "original_price": null,
+              "spec_text": "1920普刷"
+            },
+            {
+              "spec_base_id": "9284",
+              "price": null,
+              "original_price": null,
+              "spec_text": "3840高刷"
+            }
+          ]
+        }
+      ],
+      "34": [
+        {
+          "id": "223",
+          "brand_id": "34",
+          "title": "强力巨彩Q1.5H室内LED电子屏 高刷3840Hz舞台显示屏 4K超清广告屏 会议室展厅直播大屏幕",
+          "model": "室内Q1.5H",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 208,
+          "pixel_height": 104,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩Q1.5H室内LED电子屏 高刷3840Hz舞台显示屏 4K超清广告屏 会议室展厅直播大屏幕",
+          "model_no": "室内Q1.5H",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-223.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.53mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "208*104"
+            },
+            {
+              "name": "像素密度",
+              "value": "422500Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "224",
+          "brand_id": "34",
+          "title": "强力巨彩Q1.2H模组单元板，室内LED显示屏P1.2小间距全彩屏，舞台会议广告大屏",
+          "model": "室内Q1.2H",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 256,
+          "pixel_height": 128,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩Q1.2H模组单元板，室内LED显示屏P1.2小间距全彩屏，舞台会议广告大屏",
+          "model_no": "室内Q1.2H",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB320",
+          "sourceUrl": "https://www.dzping.com/goods-224.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.25mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "256*128"
+            },
+            {
+              "name": "像素密度",
+              "value": "640000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB320"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "228",
+          "brand_id": "34",
+          "title": "强力巨彩Q1.8H室内全彩LED显示屏单元板3840高刷Q1.8模组室内经济标准版",
+          "model": "室内Q1.8H",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 172,
+          "pixel_height": 86,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩Q1.8H室内全彩LED显示屏单元板3840高刷Q1.8模组室内经济标准版",
+          "model_no": "室内Q1.8H",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "",
+          "sourceUrl": "https://www.dzping.com/goods-228.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.86mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "172*86"
+            },
+            {
+              "name": "像素密度",
+              "value": "288906Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "229",
+          "brand_id": "34",
+          "title": "强力巨彩（QIANGLI）室内Q2H全彩LED显示屏模组，屏体单元板高清广告舞台电子大屏幕，室内商业显示首选，无缝拼接打造巨幕体验",
+          "model": "室内Q2H",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 160,
+          "pixel_height": 80,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩（QIANGLI）室内Q2H全彩LED显示屏模组，屏体单元板高清广告舞台电子大屏幕，室内商业显示首选，无缝拼接打造巨幕体验",
+          "model_no": "室内Q2H",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-229.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "160*80"
+            },
+            {
+              "name": "像素密度",
+              "value": "250000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "260",
+          "brand_id": "34",
+          "title": "强力巨彩Q2.5H室内全彩模组室内P2.5全彩显示屏，LED显示屏电子广告高清屏幕舞台大屏幕",
+          "model": "室内Q2.5H",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 128,
+          "pixel_height": 64,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩Q2.5H室内全彩模组室内P2.5全彩显示屏，LED显示屏电子广告高清屏幕舞台大屏幕",
+          "model_no": "室内Q2.5H",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-260.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2.5mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "128*64"
+            },
+            {
+              "name": "像素密度",
+              "value": "160000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        }
+      ]
+    },
+    "7": {
+      "32": [
+        {
+          "id": "148",
+          "brand_id": "32",
+          "title": "海佳彩亮CAILIANG金刚战神D2.5户外全彩模组单元板，室外高亮度高清防水LED显示屏",
+          "model": "户外D2.5普刷/高刷",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "1",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 128,
+          "pixel_height": 64,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮CAILIANG金刚战神D2.5户外全彩模组单元板，室外高亮度高清防水LED显示屏",
+          "model_no": "户外D2.5普刷/高刷",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-148.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2.5mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "128*64"
+            },
+            {
+              "name": "像素密度",
+              "value": "160000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "户外"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": [
+            {
+              "spec_base_id": "9300",
+              "price": null,
+              "original_price": null,
+              "spec_text": "普刷1920"
+            },
+            {
+              "spec_base_id": "9301",
+              "price": null,
+              "original_price": null,
+              "spec_text": "高刷3840"
+            }
+          ]
+        },
+        {
+          "id": "149",
+          "brand_id": "32",
+          "title": "海佳彩亮户外全彩D系列单元板金刚战神D3.076模组，室外防水防潮高亮P3全彩显示屏",
+          "model": "户外D3普刷/高刷",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "1",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 104,
+          "pixel_height": 52,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮户外全彩D系列单元板金刚战神D3.076模组，室外防水防潮高亮P3全彩显示屏",
+          "model_no": "户外D3普刷/高刷",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-149.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "3.076mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "104*52"
+            },
+            {
+              "name": "像素密度",
+              "value": "105625Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "户外"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": [
+            {
+              "spec_base_id": "9298",
+              "price": null,
+              "original_price": null,
+              "spec_text": "普刷1920"
+            },
+            {
+              "spec_base_id": "9299",
+              "price": null,
+              "original_price": null,
+              "spec_text": "高刷3840"
+            }
+          ]
+        },
+        {
+          "id": "150",
+          "brand_id": "32",
+          "title": "海佳彩亮CAILIANG金刚战神D4户外全彩LED显示屏 室外防水大屏幕P4单元板",
+          "model": "户外D4普刷/高刷",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "1",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 80,
+          "pixel_height": 40,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮CAILIANG金刚战神D4户外全彩LED显示屏 室外防水大屏幕P4单元板",
+          "model_no": "户外D4普刷/高刷",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-150.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "4mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "80*40"
+            },
+            {
+              "name": "像素密度",
+              "value": "62500Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "户外"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": [
+            {
+              "spec_base_id": "9498",
+              "price": null,
+              "original_price": null,
+              "spec_text": "普刷1920"
+            },
+            {
+              "spec_base_id": "9499",
+              "price": null,
+              "original_price": null,
+              "spec_text": "高刷3840"
+            }
+          ]
+        },
+        {
+          "id": "151",
+          "brand_id": "32",
+          "title": "海佳彩亮户外D5全彩LED模组，室外防水P5单元板，主要应用于商业中心、建筑外墙、交通指引、运动馆、广告传媒等户外场景",
+          "model": "户外D5普刷/高刷",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "1",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 64,
+          "pixel_height": 32,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮户外D5全彩LED模组，室外防水P5单元板，主要应用于商业中心、建筑外墙、交通指引、运动馆、广告传媒等户外场景",
+          "model_no": "户外D5普刷/高刷",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-151.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "5mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "64*32"
+            },
+            {
+              "name": "像素密度",
+              "value": "40000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "户外"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": [
+            {
+              "spec_base_id": "9500",
+              "price": null,
+              "original_price": null,
+              "spec_text": "普刷1920"
+            },
+            {
+              "spec_base_id": "9501",
+              "price": null,
+              "original_price": null,
+              "spec_text": "高刷3840"
+            }
+          ]
+        }
+      ],
+      "34": [
+        {
+          "id": "244",
+          "brand_id": "34",
+          "title": "强力巨彩户外P3全彩LED显示屏Q3.H高亮广告大屏，户外全彩LED屏电子全彩广告防水大屏幕",
+          "model": "户外Q3.0H",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 104,
+          "pixel_height": 52,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩户外P3全彩LED显示屏Q3.H高亮广告大屏，户外全彩LED屏电子全彩广告防水大屏幕",
+          "model_no": "户外Q3.0H",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-244.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "3.076mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "104*52"
+            },
+            {
+              "name": "像素密度",
+              "value": "105625Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "户外"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "245",
+          "brand_id": "34",
+          "title": "强力巨彩Q4H户外全彩LED显示屏电子屏全彩广告大屏幕，广泛应用于户外广告牌、楼顶大屏、商圈广场、交通路牌等各类中远距离户外显示场景，是户外大屏的高性价比之选",
+          "model": "户外Q4H",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 80,
+          "pixel_height": 40,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩Q4H户外全彩LED显示屏电子屏全彩广告大屏幕，广泛应用于户外广告牌、楼顶大屏、商圈广场、交通路牌等各类中远距离户外显示场景，是户外大屏的高性价比之选",
+          "model_no": "户外Q4H",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-245.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "4mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "80*40"
+            },
+            {
+              "name": "像素密度",
+              "value": "62500Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "户外"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "246",
+          "brand_id": "34",
+          "title": "户外P5全彩LED广告屏Q5H强力巨彩高性价比工程屏，户外Q5H系列全彩LED显示屏电子屏全彩广告大屏幕",
+          "model": "户外Q5H",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 64,
+          "pixel_height": 32,
+          "size_value": "320mm*160mm",
+          "name": "户外P5全彩LED广告屏Q5H强力巨彩高性价比工程屏，户外Q5H系列全彩LED显示屏电子屏全彩广告大屏幕",
+          "model_no": "户外Q5H",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-246.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "5mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "64*32"
+            },
+            {
+              "name": "像素密度",
+              "value": "40000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "户外"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "247",
+          "brand_id": "34",
+          "title": "强力巨彩Q2.5H户外全彩LED显示屏电子屏全彩广告大屏幕，兼顾高清细腻画质与户外高亮显示，可按水平和垂直方向任意拼接，拼成不同大小的显示屏",
+          "model": "户外Q2.5H",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 128,
+          "pixel_height": 64,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩Q2.5H户外全彩LED显示屏电子屏全彩广告大屏幕，兼顾高清细腻画质与户外高亮显示，可按水平和垂直方向任意拼接，拼成不同大小的显示屏",
+          "model_no": "户外Q2.5H",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-247.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2.5mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "128*64"
+            },
+            {
+              "name": "像素密度",
+              "value": "160000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "户外"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        }
+      ]
+    },
+    "8": {
+      "32": [
+        {
+          "id": "161",
+          "brand_id": "32",
+          "title": "海佳彩亮CAILIANG软模组S2.0室内全彩超清小间距LED显示屏 弧形单元板，适合圆柱形显示屏",
+          "model": "S2.0软模组",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 160,
+          "pixel_height": 80,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮CAILIANG软模组S2.0室内全彩超清小间距LED显示屏 弧形单元板，适合圆柱形显示屏",
+          "model_no": "S2.0软模组",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-161.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "160*80"
+            },
+            {
+              "name": "像素密度",
+              "value": "250000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "181",
+          "brand_id": "32",
+          "title": "海佳彩亮CAILIANG软模组S1.5室内全彩超清小间距弧形曲面LED显示屏",
+          "model": "S1.5软模组",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 208,
+          "pixel_height": 104,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮CAILIANG软模组S1.5室内全彩超清小间距弧形曲面LED显示屏",
+          "model_no": "S1.5软模组",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-181.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.538mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "208*104"
+            },
+            {
+              "name": "像素密度",
+              "value": "422500Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "197",
+          "brand_id": "32",
+          "title": "海佳彩亮CAILIANG软模组S2.5室内全彩单元板，适合球形、圆柱、波浪、彩带等众多曲面、异型LED显示屏，软模组专为弧度拼接而生",
+          "model": "S2.5软模组",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 128,
+          "pixel_height": 64,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮CAILIANG软模组S2.5室内全彩单元板，适合球形、圆柱、波浪、彩带等众多曲面、异型LED显示屏，软模组专为弧度拼接而生",
+          "model_no": "S2.5软模组",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-197.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2.5mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "128*64"
+            },
+            {
+              "name": "像素密度",
+              "value": "160000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "217",
+          "brand_id": "32",
+          "title": "海佳彩亮LED柔性屏S1.86软模组单元板，主要适用圆柱形屏、波浪形屏、彩带屏等各种流线型特殊形状",
+          "model": "S1.86软模组",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 172,
+          "pixel_height": 86,
+          "size_value": "320mm*160mm",
+          "name": "海佳彩亮LED柔性屏S1.86软模组单元板，主要适用圆柱形屏、波浪形屏、彩带屏等各种流线型特殊形状",
+          "model_no": "S1.86软模组",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-217.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.86"
+            },
+            {
+              "name": "分辨率",
+              "value": "172*86"
+            },
+            {
+              "name": "像素密度",
+              "value": "288906Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        }
+      ],
+      "34": [
+        {
+          "id": "239",
+          "brand_id": "34",
+          "title": "强力巨彩R2H室内全彩屏软膜组 可弯曲弧形曲面球形圆柱LED软屏",
+          "model": "R2.0H软模组",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 160,
+          "pixel_height": 80,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩R2H室内全彩屏软膜组 可弯曲弧形曲面球形圆柱LED软屏",
+          "model_no": "R2.0H软模组",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-239.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "160*80"
+            },
+            {
+              "name": "像素密度",
+              "value": "250000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "240",
+          "brand_id": "34",
+          "title": "强力巨彩R2.5H室内全彩软膜组，室内全彩LED显示屏软屏单元板，弧形圆柱大屏幕",
+          "model": "R2.5H软模组",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 128,
+          "pixel_height": 64,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩R2.5H室内全彩软膜组，室内全彩LED显示屏软屏单元板，弧形圆柱大屏幕",
+          "model_no": "R2.5H软模组",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-240.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "2.5mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "128*64"
+            },
+            {
+              "name": "像素密度",
+              "value": "160000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "241",
+          "brand_id": "34",
+          "title": "强力巨彩室内P1.86全彩LED软模组，R1.8H高清柔性显示屏模组柔软可弯，支持圆柱屏、飘带屏、波浪屏等创意造型",
+          "model": "R1.8H软模组",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 172,
+          "pixel_height": 86,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩室内P1.86全彩LED软模组，R1.8H高清柔性显示屏模组柔软可弯，支持圆柱屏、飘带屏、波浪屏等创意造型",
+          "model_no": "R1.8H软模组",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-241.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.86mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "172*86"
+            },
+            {
+              "name": "像素密度",
+              "value": "288906Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "242",
+          "brand_id": "34",
+          "title": "强力巨彩R1.5室内LED显示屏SMD1212软模组1.53mm小间距，模组柔软可弯磁吸安装，支持圆柱屏、飘带屏、波浪屏等创意造型",
+          "model": "R1.5H软模组",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 208,
+          "pixel_height": 104,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩R1.5室内LED显示屏SMD1212软模组1.53mm小间距，模组柔软可弯磁吸安装，支持圆柱屏、飘带屏、波浪屏等创意造型",
+          "model_no": "R1.5H软模组",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB75",
+          "sourceUrl": "https://www.dzping.com/goods-242.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.538mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "208*104"
+            },
+            {
+              "name": "像素密度",
+              "value": "422500Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB75"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "243",
+          "brand_id": "34",
+          "title": "强力巨彩R1.2H室内全彩软膜组弧形大屏幕曲面球形圆柱屏，超小间距点阵适合近距离观看，柔性模组设计特别适合高端创意显示需求",
+          "model": "R1.2H软模组",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 320,
+          "board_height": 160,
+          "pixel_width": 256,
+          "pixel_height": 128,
+          "size_value": "320mm*160mm",
+          "name": "强力巨彩R1.2H室内全彩软膜组弧形大屏幕曲面球形圆柱屏，超小间距点阵适合近距离观看，柔性模组设计特别适合高端创意显示需求",
+          "model_no": "R1.2H软模组",
+          "is_custom_text": "否",
+          "brand_name": "强力巨彩",
+          "spec": "",
+          "iface_type": "HUB320",
+          "sourceUrl": "https://www.dzping.com/goods-243.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.25mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "256*128"
+            },
+            {
+              "name": "像素密度",
+              "value": "640000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "320mm*160mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB320"
+            }
+          ],
+          "variants": []
+        }
+      ]
+    },
+    "9": {
+      "32": [
+        {
+          "id": "182",
+          "brand_id": "32",
+          "title": "海佳彩亮L系列1.25全倒装COB封装工艺，MiniCOB产品防震防撞防潮防尘；屏体批发价格，包含箱体，电源，控制卡，不含现场安装及结构等外部设备。",
+          "model": "室内COB-L1.25",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 600,
+          "board_height": 337.5,
+          "pixel_width": 480,
+          "pixel_height": 270,
+          "size_value": "600mm*337.5mm",
+          "name": "海佳彩亮L系列1.25全倒装COB封装工艺，MiniCOB产品防震防撞防潮防尘；屏体批发价格，包含箱体，电源，控制卡，不含现场安装及结构等外部设备。",
+          "model_no": "室内COB-L1.25",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB320",
+          "sourceUrl": "https://www.dzping.com/goods-182.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.25mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "480*270"
+            },
+            {
+              "name": "像素密度",
+              "value": "640000Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "600mm*337.5mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB320"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "183",
+          "brand_id": "32",
+          "title": "海佳彩亮COB室内L1.56全倒装MiniCob全彩小间距LED显示屏，屏体批发价格，包含箱体、电源及接收卡",
+          "model": "室内COB-L1.56",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 600,
+          "board_height": 337.5,
+          "pixel_width": 384,
+          "pixel_height": 216,
+          "size_value": "600mm*337.5mm",
+          "name": "海佳彩亮COB室内L1.56全倒装MiniCob全彩小间距LED显示屏，屏体批发价格，包含箱体、电源及接收卡",
+          "model_no": "室内COB-L1.56",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB320",
+          "sourceUrl": "https://www.dzping.com/goods-183.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "1.5625mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "384*216"
+            },
+            {
+              "name": "像素密度",
+              "value": "409600Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "600mm*337.5mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB320"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "203",
+          "brand_id": "32",
+          "title": "海佳彩亮/CAI LIANG室内全彩L系列MiniCob整屏产品L0.93超清小间距LED显示屏，压铸铝箱体，电源控制卡四合一硬连接",
+          "model": "室内COB-L0.93",
+          "price": null,
+          "is_enable": "1",
+          "is_exist_many_spec": "0",
+          "board_width": 600,
+          "board_height": 337.5,
+          "pixel_width": 640,
+          "pixel_height": 360,
+          "size_value": "600mm*337.5mm",
+          "name": "海佳彩亮/CAI LIANG室内全彩L系列MiniCob整屏产品L0.93超清小间距LED显示屏，压铸铝箱体，电源控制卡四合一硬连接",
+          "model_no": "室内COB-L0.93",
+          "is_custom_text": "否",
+          "brand_name": "海佳彩亮",
+          "spec": "",
+          "iface_type": "HUB320",
+          "sourceUrl": "https://www.dzping.com/goods-203.html",
+          "parameters": [
+            {
+              "name": "点间距",
+              "value": "0.93mm"
+            },
+            {
+              "name": "分辨率",
+              "value": "640*360"
+            },
+            {
+              "name": "像素密度",
+              "value": "1137777Dots/㎡"
+            },
+            {
+              "name": "尺寸",
+              "value": "600mm*337.5mm"
+            },
+            {
+              "name": "使用环境",
+              "value": "室内"
+            },
+            {
+              "name": "接口类型",
+              "value": "HUB320"
+            }
+          ],
+          "variants": []
+        }
+      ],
+      "34": []
+    }
+  },
+  "controls": {
+    "defaultBrandId": "37",
+    "brandOptions": [
+      {
+        "value": "",
+        "label": "-- 默认品牌 --",
+        "htmlSelected": false
+      },
+      {
+        "value": "0",
+        "label": "不选（自备）"
+      },
+      {
+        "value": "33",
+        "label": "仰邦科技"
+      },
+      {
+        "value": "36",
+        "label": "卡莱特"
+      },
+      {
+        "value": "37",
+        "label": "诺瓦星云"
+      },
+      {
+        "value": "43",
+        "label": "小鸟羽控"
+      }
+    ],
+    "defaultMode": "sync",
+    "modeOptions": [
+      {
+        "value": "sync",
+        "label": "同步（默认）",
+        "htmlSelected": true
+      },
+      {
+        "value": "async",
+        "label": "异步控制",
+        "htmlSelected": false
+      },
+      {
+        "value": "dual",
+        "label": "同异双模",
+        "htmlSelected": false
+      }
+    ],
+    "senders": [
+      {
+        "id": "118",
+        "title": "仰邦控制器BX-6E1XP(网口+RS232+RS485)，BX-5E1/6E1X网络升级版",
+        "model": "BX-6E1XP(网+RS232+RS485)",
+        "price": null,
+        "max_load": 2048256,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-118.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*256"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "119",
+        "title": "仰邦单色双色控制卡BX-6E2XP网口控制器，支持二次开发，支持三基色，智能描点，环境监测",
+        "model": "BX-6E2XP(网+RS232+RS485)",
+        "price": null,
+        "max_load": 7556115158703800320,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-119.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "8192*128/5440*192/4096*256"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "120",
+        "title": "BX-6E3P控制卡适用于大型LED显示屏，智慧交通屏， 选配WIFIm模块、4Gm模块和YYm语音模块",
+        "model": "BX-6E3P(网+RS232+RS485)",
+        "price": null,
+        "max_load": 2158175349799649280,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-120.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "8192*512/5440*768/4096*1024"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "121",
+        "title": "仰邦单色网口控制卡BX-6M1P，适用于各种规格LED门楣屏，十字屏，T型屏",
+        "model": "BX-6M1P(网+RS232+RS485)",
+        "price": null,
+        "max_load": 2088641421169917952,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-121.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "3200*16/2048*32/1344*48/1024*64"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "122",
+        "title": "BX-6M2P图文控制器，LED显示屏单色异步控制卡，板载100M网口+RS232+RS485+USB接口",
+        "model": "BX-6M2P(网+RS232+RS485)",
+        "price": null,
+        "max_load": 320032204864,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-122.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "3200*32/2048*64"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "123",
+        "title": "BX-6M3P异步控制器，适用于各种规格LED显示屏/十字屏/T型屏，支持选配4Gm无线模块和YYm语音模块",
+        "model": "BX-6M3P(网+RS232+RS485)",
+        "price": null,
+        "max_load": 2048641344961024000,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-123.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*64/1344*96/1024*128"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "124",
+        "title": "仰邦Wifi单色LED显示屏控制卡X-32W512(WiFi)，手机wifi控制卡板载天线，无遮挡传输距离≤20m",
+        "model": "BX-X-32W512(WiFi)",
+        "price": null,
+        "max_load": 10241651232,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-124.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1024*16/512*32"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "125",
+        "title": "单核无线wifi控制器X-32W1024(WiFi)，仰邦LED显示屏手机控制卡",
+        "model": "BX-X-32W1024(WiFi)",
+        "price": null,
+        "max_load": 204816102432,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-125.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*16/1024*32"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "126",
+        "title": "上海仰邦wifi单色屏控制卡X-64W512(WiFi)，支持炫彩字幕和炫动背景，支持节目回读",
+        "model": "BX-X-64W512(WiFi)",
+        "price": null,
+        "max_load": 572432144964517888,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-126.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*16/1024*32/672*48/512*64"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "127",
+        "title": "仰邦控制卡X-64W1024(WiFi+U)，单色屏手机wifi控制器，U盘超强识读，U盘延长线≤15m稳定传输",
+        "model": "BX-X-64W1024(WiFi+U)",
+        "price": null,
+        "max_load": 204832134448102464,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-127.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*32/1344*48/1024*64"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "134",
+        "title": "仰邦OVP-K2单画面视频处理器，主板集成2千兆网口发送卡，支持U盘播放功能。",
+        "model": "OVP-K2单画面",
+        "price": null,
+        "max_load": 1310000,
+        "net_ports": 2,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-134.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "131万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "2"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "136",
+        "title": "仰邦视频处理器BX-OVP-K4单画面4千兆网口，支持U盘播放功能，标配RS232控制接口，可接入中控设备",
+        "model": "OVP-K4单画面",
+        "price": null,
+        "max_load": 2620000,
+        "net_ports": 4,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-136.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "262万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "4"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "137",
+        "title": "仰邦OVP-K12P二画面12个千兆网口双画面视频处理器，LED全彩显示屏拼接控制器，标配RS232控制接口，可接入中控设备",
+        "model": "OVP-K12P双画面",
+        "price": null,
+        "max_load": 7860000,
+        "net_ports": 12,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-137.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "786万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "12"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "138",
+        "title": "仰邦OVP-K8P二画面8千兆网口双画面视频处理器，8千兆网口，选配WiFi模块，支持手机APP无线控制",
+        "model": "OVP-K8P双画面",
+        "price": null,
+        "max_load": 5240000,
+        "net_ports": 8,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-138.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "524万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "8"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "154",
+        "title": "仰邦科技MVP-K2单画面处理器2千兆网口，无液晶面板，可放置LED显示屏内部，支持U盘播放功能",
+        "model": "MVP-K2单画面",
+        "price": null,
+        "max_load": 1310000,
+        "net_ports": 2,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-154.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "131万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "2"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "155",
+        "title": "仰邦MVP-K4单画面4千兆网口简易版视频处理器，LED显示屏最大带载262万像素",
+        "model": "MVP-K4单画面",
+        "price": null,
+        "max_load": 2620000,
+        "net_ports": 4,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-155.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "262万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "4"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "156",
+        "title": "仰邦OVP-G16六画面视频处理器16千兆网口，8K超高清视频控制器，支持手机APP无线控制，可接入中控设备",
+        "model": "OVP-G16六画面",
+        "price": null,
+        "max_load": 10480000,
+        "net_ports": 16,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-156.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1048万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "16"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "164",
+        "title": "卡莱特colorlight高清二合一X2M新款视频控制器，X2S升级款LED显示屏视频处理器",
+        "model": "X2S/X2M",
+        "price": null,
+        "max_load": 1300000,
+        "net_ports": 2,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-164.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "130万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "2"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "165",
+        "title": "colorlight卡莱特X4m全彩显示屏LED视频处理器，X4S升级款控制器，支持U盘播放外置独立音频输入输出",
+        "model": "X4S/X4M",
+        "price": null,
+        "max_load": 2600000,
+        "net_ports": 4,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-165.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "260万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "4"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "167",
+        "title": "武汉仰邦视频控制器G24六画面24千兆网口，六画面LED拼控一体设备满足8K×2K超高分辨率输出。设备集成24千兆网口大发送，支持6画面显示，支持高动态范围HDR10视频源输出，提供超清晰沉浸视觉体验。支持LED显示屏的远程维护。",
+        "model": "OVP-G24六画面",
+        "price": null,
+        "max_load": 15720000,
+        "net_ports": 24,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-167.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1572万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "24"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "168",
+        "title": "上海仰邦科技OVP-K10P二画面10千兆网口视频处理器，支持2画面显示和任意布局。支持4Kx2K@60Hz图像处理和拼接。",
+        "model": "OVP-K10P二画面",
+        "price": null,
+        "max_load": 6550000,
+        "net_ports": 10,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-168.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "655万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "10"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "170",
+        "title": "卡莱特X6三画面视频处理器LED显示屏音视频系统，多媒体专业主控LED视频控制器",
+        "model": "X6三画面",
+        "price": null,
+        "max_load": 3900000,
+        "net_ports": 6,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-170.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "390万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "6"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "171",
+        "title": "仰邦LED显示屏单双色WIFI控制卡X-64W2048(WiFi+U)单核无线wifi控制器",
+        "model": "BX-X-64W2048(WiFi+U)",
+        "price": null,
+        "max_load": 204864,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-171.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*64"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "172",
+        "title": "仰邦Wifi控制卡X-128W1024(WiFi+U)基础版，单色双色三基色走字LED显示屏无线Wifi控制器",
+        "model": "BX-X-128W1024(WiFi+U) -基础版",
+        "price": null,
+        "max_load": 2048641024128,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-172.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*64/1024*128"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "173",
+        "title": "仰邦X-128W1024(WiFi+U)全功能版Wifi控制卡，LED显示屏无线Wifi控制器，板载温湿度、亮度传感器、RS485环境传感器接口",
+        "model": "BX-X-128W1024(WiFi+U)-全功能版",
+        "price": null,
+        "max_load": 2048641024128,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-173.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*64/1024*128"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "174",
+        "title": "仰邦X-192W672(WiFi+U)基础版LED走字屏无线控制卡，支持三基色LedSuite手机APP",
+        "model": "BX-X-192W672(WiFi+U) -基础版",
+        "price": null,
+        "max_load": 2048641024128672256,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-174.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*64/1024*128/672*192"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "175",
+        "title": "仰邦X-192W672(WiFi+U)全功能版LED条屏控制卡，支持温湿度、亮度，支持各种RS485环境传感器，支持外部开关选择节目",
+        "model": "BX-X-192W672(WiFi+U)-全功能版",
+        "price": null,
+        "max_load": 2048641024128672256,
+        "net_ports": 0,
+        "ctrl_method": "",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-175.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2048*64/1024*128/672*192"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "176",
+        "title": "仰邦OVP-K6P双画面6千兆网口视频处理器，LED显示屏多画面拼接处理器，标配RS232控制接口，可接入中控设备",
+        "model": "OVP-K6P双画面",
+        "price": null,
+        "max_load": 3930000,
+        "net_ports": 6,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-176.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "393万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "6"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "177",
+        "title": "仰邦视频处理器OVP-K16P二画面16千兆网口LED显示屏发送设备，支持多语言菜单界面",
+        "model": "OVP-K16P双画面",
+        "price": null,
+        "max_load": 10000000,
+        "net_ports": 16,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-177.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1000万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "16"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "178",
+        "title": "卡莱特A35云联网播放器，LED显示屏幕管理云集群管理控制异步播放盒",
+        "model": "A35异步播放盒",
+        "price": null,
+        "max_load": 650000,
+        "net_ports": 1,
+        "ctrl_method": "异步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-178.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "65万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "1"
+          },
+          {
+            "name": "控制方式",
+            "value": "异步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "179",
+        "title": "NovaStar诺瓦V760二合一LED视频控制器，2个网口输出最大带载130万像素，操作简易的纯硬件设备",
+        "model": "V760单画面",
+        "price": null,
+        "max_load": 1300000,
+        "net_ports": 2,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-179.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "130万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "2"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "190",
+        "title": "诺瓦V960视频处理器NovaStar二合一视频控制器，自带发送卡功能，兼容诺瓦全系列接收卡",
+        "model": "V960单画面",
+        "price": null,
+        "max_load": 2600000,
+        "net_ports": 4,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-190.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "260万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "4"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "191",
+        "title": "诺瓦星云新款V6视频处理器，替代老款V1060n二合一控制服务器，LED全彩显示屏三画面分割同步拼接器",
+        "model": "V6六画面",
+        "price": null,
+        "max_load": 3900000,
+        "net_ports": 6,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-191.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "390万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "6"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "192",
+        "title": "西安诺瓦星云V1160二合一视频处理器新款V10工程版，10网口650万像素带载任意三画面窗口，支持监视视频输出",
+        "model": "V10六画面",
+        "price": null,
+        "max_load": 6500000,
+        "net_ports": 10,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-192.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "650万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "10"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "193",
+        "title": "NovaStar诺瓦V1260视频控制器新款V16，LED全彩显示屏控制设备支持6+1路视频信号输入，6个独立窗口",
+        "model": "V16十二画面",
+        "price": null,
+        "max_load": 10400000,
+        "net_ports": 16,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-193.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1040万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "16"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "194",
+        "title": "仰邦BX-C2多媒体播放器，LED全彩显示屏异步播放盒，存储容量4G支持USB扩展至256GB",
+        "model": "BX-C2异步播放盒",
+        "price": null,
+        "max_load": 640000,
+        "net_ports": 1,
+        "ctrl_method": "异步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-194.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "64万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "1"
+          },
+          {
+            "name": "控制方式",
+            "value": "异步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "199",
+        "title": "仰邦视频处理器G20六画面20千兆网口LED拼控一体设备满足8K×2K超高分辨率输出",
+        "model": "OVP-G20六画面",
+        "price": null,
+        "max_load": 13100000,
+        "net_ports": 20,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-199.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1310万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "20"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "202",
+        "title": "仰邦OVP-Y5E异步播放盒视频处理器，支持同步模式和异步模式播放，标配wifi套件，可选配4Gu4",
+        "model": "OVP-Y5E同异步",
+        "price": null,
+        "max_load": 2500000,
+        "net_ports": 4,
+        "ctrl_method": "异步,同异双模",
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "sourceUrl": "https://www.dzping.com/goods-202.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "250万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "4"
+          },
+          {
+            "name": "控制方式",
+            "value": "异步,同异双模"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "208",
+        "title": "羽控LED二合一视频处理器LC-1102，集视频处理与视频发送于一体的LED大屏控制器",
+        "model": "LC-1102",
+        "price": null,
+        "max_load": 1300000,
+        "net_ports": 2,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 43,
+        "sourceUrl": "https://www.dzping.com/goods-208.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "130万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "2"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "209",
+        "title": "Yukit羽控LC系列1105型LED二合一处理器，集视频处理与视频发送于一体的LED显示屏控制器",
+        "model": "LC-1105",
+        "price": null,
+        "max_load": 3250000,
+        "net_ports": 5,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "1",
+        "brand_id": 43,
+        "sourceUrl": "https://www.dzping.com/goods-209.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "325万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "5"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": [
+          {
+            "spec_base_id": "9416",
+            "price": null,
+            "original_price": null,
+            "spec_text": "LC-1105"
+          },
+          {
+            "spec_base_id": "9417",
+            "price": null,
+            "original_price": null,
+            "spec_text": "LC-1105P"
+          }
+        ]
+      },
+      {
+        "id": "210",
+        "title": "小鸟科技二合一视频处理器LC-1306，支持多类型信号处理和多窗口显示",
+        "model": "LC-1306三画面",
+        "price": null,
+        "max_load": 3900000,
+        "net_ports": 6,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 43,
+        "sourceUrl": "https://www.dzping.com/goods-210.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "390万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "6"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "221",
+        "title": "诺瓦TB系列多媒体播放器TB1升级款，TB10新款异步播放盒可选配4G，TB10 可广泛应用于 LED 商业显示、智慧城市领域，例如固装屏、灯杆屏、连锁店屏、广告机、零售店屏、门头屏、货架屏等。",
+        "model": "TB10播放盒",
+        "price": null,
+        "max_load": 650000,
+        "net_ports": 1,
+        "ctrl_method": "异步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-221.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "65万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "1"
+          },
+          {
+            "name": "控制方式",
+            "value": "异步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "222",
+        "title": "LED显示屏同异步控制系统，诺瓦TB2同异步播放盒，新款TB20多媒体播放器，可通过PC、手机、Pad等多种用户终端进行节目发布和显示屏控制，支持接入云发布和云监控平台，轻松实现显示屏的跨地域集群管理。",
+        "model": "TB20播放盒",
+        "price": null,
+        "max_load": 650000,
+        "net_ports": 1,
+        "ctrl_method": "异步,同异双模",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-222.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "65万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "1"
+          },
+          {
+            "name": "控制方式",
+            "value": "异步,同异双模"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "237",
+        "title": "诺瓦星云新款V8视频处理器是一款8网口输出的集视频处理、视频控制功能于一体的二合一控制服务器，被广泛应用于LED显示屏固装领域。",
+        "model": "V8六画面",
+        "price": null,
+        "max_load": 5200000,
+        "net_ports": 8,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-237.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "520万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "8"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "248",
+        "title": "卡莱特X8全彩视频处理器X8M新款 LED显示音视频系统 多媒体主控LED视频控制器多画面控制设备",
+        "model": "X8M六画面",
+        "price": null,
+        "max_load": 5240000,
+        "net_ports": 8,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-248.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "524万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "8"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "249",
+        "title": "卡莱特X12视频处理器LED显示音视频系统多媒体主控LED视频控制器，Colorlight大屏控制器12路千兆网口4K高清视频处理器",
+        "model": "X12M六画面",
+        "price": null,
+        "max_load": 7860000,
+        "net_ports": 12,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-249.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "786万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "12"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "250",
+        "title": "卡莱特X16E专业主控，LED视频控制器16路千兆网口4K多画面视频处理器",
+        "model": "X16E六画面",
+        "price": null,
+        "max_load": 10480000,
+        "net_ports": 16,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-250.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1048万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "16"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "251",
+        "title": "卡莱特X20视频处理器LED视频控制器专业主控，LED大屏Colorlight控制器X20M处理器20路千兆网口/万兆光口1300万像素处理器",
+        "model": "X20六画面",
+        "price": null,
+        "max_load": 13000000,
+        "net_ports": 20,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-251.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1300万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "20"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "252",
+        "title": "X26M卡莱特LED视频控制器，26路千兆网口4K多画面X26m专业主控Colorlight卡莱特LED大屏控制器",
+        "model": "X26M六画面",
+        "price": null,
+        "max_load": 17030000,
+        "net_ports": 26,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-252.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1703万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "26"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "253",
+        "title": "卡莱特X40m超4KLED视频控制器2621万像素带载40路网口专业主控，万兆光口输出方案适合控制室与屏体距离较远的大型项目",
+        "model": "X40M六画面",
+        "price": null,
+        "max_load": 26210000,
+        "net_ports": 40,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "sourceUrl": "https://www.dzping.com/goods-253.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2621万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "40"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "254",
+        "title": "诺瓦V12二合一控制器LED显示屏视频处理器，12路网口LED显示屏控制器",
+        "model": "V12六画面",
+        "price": null,
+        "max_load": 7800000,
+        "net_ports": 12,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-254.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "780万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "12"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "255",
+        "title": "诺瓦NovaStar二合一控制服务器V24处理器，LED显示屏控制器1560万像素带载24路网口视频处理器",
+        "model": "V24 十二画面",
+        "price": null,
+        "max_load": 15600000,
+        "net_ports": 24,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-255.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "1560万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "24"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "256",
+        "title": "诺瓦V32视频处理器LED二合一控制器处理器，NovaStar新款LED视频控制服务器32路千兆网口视频控制器工程版",
+        "model": "V32 十二画面",
+        "price": null,
+        "max_load": 20800000,
+        "net_ports": 32,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-256.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2080万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "32"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "257",
+        "title": "诺瓦NovaStar二合一控制服务器V40视频拼接器2600万像素带载40路网口视频处理器",
+        "model": "V40 十二画面",
+        "price": null,
+        "max_load": 26000000,
+        "net_ports": 40,
+        "ctrl_method": "同步",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-257.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "2600万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "40"
+          },
+          {
+            "name": "控制方式",
+            "value": "同步"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "258",
+        "title": "诺瓦NOVASTAR异步LED多媒体播放器TB40同异步4网口，LED播放盒4K解码同步异步双模式云平台集群管理",
+        "model": "TB40播放盒",
+        "price": null,
+        "max_load": 1300000,
+        "net_ports": 2,
+        "ctrl_method": "异步,同异双模",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-258.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "130万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "2"
+          },
+          {
+            "name": "控制方式",
+            "value": "异步,同异双模"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "259",
+        "title": "诺瓦星云TB60同异步4网口led显示屏全彩电子屏广告屏控，TB60播放器6网口异步盒，灯杆屏LED广告机播放控制",
+        "model": "TB60播放盒",
+        "price": null,
+        "max_load": 2300000,
+        "net_ports": 4,
+        "ctrl_method": "异步,同异双模",
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "sourceUrl": "https://www.dzping.com/goods-259.html",
+        "parameters": [
+          {
+            "name": "最大带载",
+            "value": "230万像素"
+          },
+          {
+            "name": "网口数量",
+            "value": "4"
+          },
+          {
+            "name": "控制方式",
+            "value": "异步,同异双模"
+          }
+        ],
+        "variants": []
+      }
+    ],
+    "receivers": [
+      {
+        "id": "128",
+        "title": "仰邦同步控制卡BX-V75LS全彩LED显示屏8口接收卡V7508，集成HUB75，无需转接板",
+        "model": "BX-V75LS/V7508",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "card_width": 1,
+        "card_height": 8,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-128.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "8"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "129",
+        "title": "仰邦BX-V75全彩LED显示屏接收卡V7512，板载12组75接口24组RGB信号输出，集成HUB75无需转接板",
+        "model": "BX-V75/V7512",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "card_width": 1,
+        "card_height": 12,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-129.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "12"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "130",
+        "title": "BX-V75H仰邦全彩屏16口接收卡V7516，板载16组75接口32组RGB信号输出，支持所有BX发送卡和OVP发送设备",
+        "model": "BX-V75H/V7516",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "card_width": 1,
+        "card_height": 16,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-130.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "16"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "132",
+        "title": "仰邦BX-V320小间距接收卡，室内1.2小间距全彩屏控制系统，板载8组320接口",
+        "model": "BX-V320",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "card_width": 1,
+        "card_height": 8,
+        "iface_type": "HUB320",
+        "sourceUrl": "https://www.dzping.com/goods-132.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "8"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB320"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "133",
+        "title": "BX-V仰邦同步接收卡，支持单双色同步显示，2组50PIN接口可配任意转接板，支持所有BX发送卡和OVP发送设备",
+        "model": "BX-V",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 33,
+        "card_width": 1,
+        "card_height": 2,
+        "iface_type": "50PIN",
+        "sourceUrl": "https://www.dzping.com/goods-133.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "2"
+          },
+          {
+            "name": "接口类型",
+            "value": "50PIN"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "135",
+        "title": "卡莱特E80接收卡，全彩LED显示屏8组HUB75接口同步控制卡",
+        "model": "E80",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "card_width": 1,
+        "card_height": 8,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-135.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "8"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "144",
+        "title": "Novastar诺瓦控制卡DH7508S全彩LED显示屏NV7508同步接收卡 NovaLCT LED调试软件",
+        "model": "DH7508S/NV7508",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "card_width": 1,
+        "card_height": 8,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-144.html",
+        "parameters": [
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          },
+          {
+            "name": "接口数量",
+            "value": "8"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "145",
+        "title": "诺瓦DH7512-S新款NV7512接收卡，全彩led显示屏广告大屏幕NOVA同步控制系统",
+        "model": "DH7512-S/NV7512",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "card_width": 1,
+        "card_height": 12,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-145.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "12"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "146",
+        "title": "NOVA诺瓦NV7516同步系统控制器接收卡DH7516-S，LED电子显示屏控制系统自带HUB75E接口",
+        "model": "DH7516-S/NV7516",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "card_width": 1,
+        "card_height": 16,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-146.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "16"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "166",
+        "title": "卡莱特E120全彩led显示屏接收卡板载12组HUB75E接口，led全彩显示屏同步系统控制卡",
+        "model": "E120",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "card_width": 1,
+        "card_height": 12,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-166.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "12"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "169",
+        "title": "Colorlight卡莱特同步控制器E320接收卡HUB320接口，LED大屏显示控制接收设备",
+        "model": "E320",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "card_width": 1,
+        "card_height": 8,
+        "iface_type": "HUB320",
+        "sourceUrl": "https://www.dzping.com/goods-169.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "8"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB320"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "188",
+        "title": "卡莱特Colorlight全彩屏接收卡5A-75E，LED显示屏16组75接口同步控制卡，高效稳定全彩显示解决方案",
+        "model": "5A-75E",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "card_width": 1,
+        "card_height": 16,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-188.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "16"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "189",
+        "title": "卡莱特5A-75B同步接收卡，全彩LED显示屏8组75接口控制卡，支持异形带载，逐点校正",
+        "model": "5A-75B",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 36,
+        "card_width": 1,
+        "card_height": 8,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-189.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "8"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "204",
+        "title": "yukit小鸟羽控UniLic-LR系列508接收卡，LED显示屏同步接收卡8个标准HUB75E接口",
+        "model": "LR-E508S",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 43,
+        "card_width": 1,
+        "card_height": 8,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-204.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "8"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "205",
+        "title": "Yukit羽控LED接收卡LR-E512，全彩LED显示屏控制系统12口同步控制卡",
+        "model": "LR-E512",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 43,
+        "card_width": 1,
+        "card_height": 12,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-205.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "12"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "206",
+        "title": "小鸟羽控接收卡LR-E516，16组75接口全彩led显示屏屏幕广告屏同步系统控制卡",
+        "model": "LR-E516",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 43,
+        "card_width": 1,
+        "card_height": 16,
+        "iface_type": "HUB75",
+        "sourceUrl": "https://www.dzping.com/goods-206.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "16"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB75"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "207",
+        "title": "小鸟科技LED全彩显示屏接收卡LR-E520，标准HUB320接口，支持RGB独立gamma校正，支持逐点校正，支持亮暗线修正，支持预存画面，支持mapping",
+        "model": "LR-E520",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 43,
+        "card_width": 1,
+        "card_height": 8,
+        "iface_type": "HUB320",
+        "sourceUrl": "https://www.dzping.com/goods-207.html",
+        "parameters": [
+          {
+            "name": "接口数量",
+            "value": "8"
+          },
+          {
+            "name": "接口类型",
+            "value": "HUB320"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "236",
+        "title": "诺瓦NOVASTAR接收卡NV3210全彩LED显示屏通用320接口控制系统，DH3208升级版本，支持灯板Flash管理、校正系数全流程管控、智能模组监控、箱体液晶信息显示、温度电压监测、误码检测等实用功能",
+        "model": "DH3208/NV3210",
+        "price": null,
+        "is_exist_many_spec": "0",
+        "brand_id": 37,
+        "card_width": 1,
+        "card_height": 8,
+        "iface_type": "HUB320",
+        "sourceUrl": "https://www.dzping.com/goods-236.html",
+        "parameters": [
+          {
+            "name": "接口类型",
+            "value": "HUB320"
+          },
+          {
+            "name": "接口数量",
+            "value": "8"
+          }
+        ],
+        "variants": []
+      }
+    ]
+  },
+  "powerSupplies": {
+    "defaultBrandId": "32",
+    "brandOptions": [
+      {
+        "value": "",
+        "label": "-- 默认品牌 --",
+        "htmlSelected": false
+      },
+      {
+        "value": "0",
+        "label": "不选（自备）"
+      },
+      {
+        "value": "32",
+        "label": "海佳彩亮"
+      },
+      {
+        "value": "34",
+        "label": "强力巨彩"
+      },
+      {
+        "value": "35",
+        "label": "创联"
+      },
+      {
+        "value": "38",
+        "label": "思齐"
+      }
+    ],
+    "defaultModulesPerSupply": 4,
+    "loadOptions": [
+      {
+        "value": "4",
+        "label": "带4张模组（默认）",
+        "htmlSelected": true
+      },
+      {
+        "value": "6",
+        "label": "带6张模组",
+        "htmlSelected": false
+      },
+      {
+        "value": "8",
+        "label": "带8张模组",
+        "htmlSelected": false
+      },
+      {
+        "value": "10",
+        "label": "带10张模组",
+        "htmlSelected": false
+      }
+    ],
+    "productsByBrandId": {
+      "38": {
+        "id": "139",
+        "title": "航特科技LED显示屏思齐电源LH-200(S08)，LED显示屏5V超薄开关电源4.5V变压器节能电源",
+        "model": "LH-200-4.5V/5V",
+        "price": null,
+        "max_power": 200,
+        "sourceUrl": "https://www.dzping.com/goods-139.html",
+        "parameters": [
+          {
+            "name": "单台功率",
+            "value": "200W"
+          },
+          {
+            "name": "输出电压",
+            "value": "4.2V,4.5V,5V"
+          },
+          {
+            "name": "散热方式",
+            "value": "自冷"
+          }
+        ],
+        "variants": []
+      },
+      "35": {
+        "id": "141",
+        "title": "创联超薄新款LDK-200全彩电源，led全彩显示屏A-200AF开关电源，广泛适用于“户内+户外”LED显示屏全场景",
+        "model": "LDK-200/A-200AF",
+        "price": null,
+        "max_power": 200,
+        "sourceUrl": "https://www.dzping.com/goods-141.html",
+        "parameters": [
+          {
+            "name": "单台功率",
+            "value": "200W"
+          },
+          {
+            "name": "输出电压",
+            "value": "4.2V,4.5V,5V"
+          },
+          {
+            "name": "散热方式",
+            "value": "自冷"
+          }
+        ],
+        "variants": []
+      },
+      "32": {
+        "id": "152",
+        "title": "海佳彩亮全彩LED显示屏开关电源HJCL-200-5.0-B，超薄5V40A200W电源，无风扇设计，完全宁静工作，适合各类环境使用",
+        "model": "HJCL-200-5.0-B",
+        "price": null,
+        "max_power": 200,
+        "sourceUrl": "https://www.dzping.com/goods-152.html",
+        "parameters": [
+          {
+            "name": "单台功率",
+            "value": "200W"
+          },
+          {
+            "name": "输出电压",
+            "value": "4.5V,5V"
+          },
+          {
+            "name": "散热方式",
+            "value": "自冷"
+          }
+        ],
+        "variants": []
+      },
+      "34": {
+        "id": "185",
+        "title": "强力巨彩铂强超薄200W节能开关电源Q-200-4.5，LED全彩显示屏4.5V40A电源严选品质强悍性能，让LED大屏运行更高效！",
+        "model": "铂强Q-200-4.5",
+        "price": null,
+        "max_power": 200,
+        "sourceUrl": "https://www.dzping.com/goods-185.html",
+        "parameters": [
+          {
+            "name": "单台功率",
+            "value": "200W"
+          },
+          {
+            "name": "输出电压",
+            "value": "4.2V,4.5V,5V"
+          },
+          {
+            "name": "散热方式",
+            "value": "自冷"
+          }
+        ],
+        "variants": []
+      }
+    }
+  },
+  "structure": {
+    "default": "own",
+    "options": [
+      {
+        "value": "0",
+        "label": "不选（自备）",
+        "kind": "own"
+      },
+      {
+        "id": "143",
+        "title": "易结构-常规挂墙",
+        "model": "易结构-常规挂墙",
+        "brand_id": "39",
+        "brand_name": "定制产品",
+        "is_exist_many_spec": "0",
+        "price": null,
+        "sourceUrl": "https://www.dzping.com/goods-143.html",
+        "parameters": [
+          {
+            "name": "主要材料",
+            "value": "方管、不锈钢包边"
+          },
+          {
+            "name": "加工工艺",
+            "value": "免焊结构"
+          },
+          {
+            "name": "包边宽度",
+            "value": "50mm"
+          },
+          {
+            "name": "成品厚度",
+            "value": "100mm"
+          }
+        ],
+        "variants": []
+      }
+    ]
+  },
+  "cabinet": {
+    "default": "own",
+    "options": [
+      {
+        "value": "0",
+        "label": "不选（自备）",
+        "kind": "own"
+      },
+      {
+        "id": "215",
+        "title": "防水箱体",
+        "model": "防水箱体",
+        "brand_id": "39",
+        "brand_name": "定制产品",
+        "is_exist_many_spec": "0",
+        "price": null,
+        "sourceUrl": "https://www.dzping.com/goods-215.html",
+        "parameters": [
+          {
+            "name": "主要材料",
+            "value": "防水铁箱体"
+          },
+          {
+            "name": "加工工艺",
+            "value": "钣金成型"
+          },
+          {
+            "name": "包边宽度",
+            "value": "0mm"
+          },
+          {
+            "name": "成品厚度",
+            "value": "110mm"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "216",
+        "title": "简易箱体",
+        "model": "简易箱体",
+        "brand_id": "39",
+        "brand_name": "定制产品",
+        "is_exist_many_spec": "0",
+        "price": null,
+        "sourceUrl": "https://www.dzping.com/goods-216.html",
+        "parameters": [
+          {
+            "name": "主要材料",
+            "value": "简易铁箱体"
+          },
+          {
+            "name": "加工工艺",
+            "value": "钣金成型"
+          },
+          {
+            "name": "包边宽度",
+            "value": "0mm"
+          },
+          {
+            "name": "成品厚度",
+            "value": "80mm"
+          }
+        ],
+        "variants": []
+      },
+      {
+        "id": "227",
+        "title": "压铸铝箱体",
+        "model": "压铸铝箱体",
+        "brand_id": "39",
+        "brand_name": "定制产品",
+        "is_exist_many_spec": "0",
+        "price": null,
+        "sourceUrl": "https://www.dzping.com/goods-227.html",
+        "parameters": [
+          {
+            "name": "主要材料",
+            "value": "压铸铝"
+          },
+          {
+            "name": "加工工艺",
+            "value": "一体成型"
+          },
+          {
+            "name": "包边宽度",
+            "value": "0mm"
+          },
+          {
+            "name": "成品厚度",
+            "value": "47.5mm"
+          }
+        ],
+        "variants": []
+      }
+    ]
+  },
+  "distribution": {
+    "default": "own",
+    "options": [
+      {
+        "value": "0",
+        "label": "不选（自备）",
+        "kind": "own"
+      },
+      {
+        "id": "186",
+        "title": "超薄配电柜",
+        "model": "超薄配电柜",
+        "brand_id": "44",
+        "brand_name": "屏伙伴",
+        "is_exist_many_spec": "1",
+        "price": null,
+        "sourceUrl": "https://www.dzping.com/goods-186.html",
+        "parameters": null,
+        "variants": [
+          {
+            "spec_base_id": "9437",
+            "price": null,
+            "original_price": null,
+            "spec_text": "15KW-3路"
+          },
+          {
+            "spec_base_id": "9438",
+            "price": null,
+            "original_price": null,
+            "spec_text": "30KW-6路"
+          }
+        ]
+      },
+      {
+        "id": "211",
+        "title": "PLC智能配电柜",
+        "model": "PLC智能配电柜",
+        "brand_id": "44",
+        "brand_name": "屏伙伴",
+        "is_exist_many_spec": "1",
+        "price": null,
+        "sourceUrl": "https://www.dzping.com/goods-211.html",
+        "parameters": null,
+        "variants": [
+          {
+            "spec_base_id": "9324",
+            "price": null,
+            "original_price": null,
+            "spec_text": "40KW-9路"
+          },
+          {
+            "spec_base_id": "9325",
+            "price": null,
+            "original_price": null,
+            "spec_text": "60KW-15路"
+          },
+          {
+            "spec_base_id": "9326",
+            "price": null,
+            "original_price": null,
+            "spec_text": "80KW-21路"
+          },
+          {
+            "spec_base_id": "9327",
+            "price": null,
+            "original_price": null,
+            "spec_text": "100KW-27路"
+          }
+        ]
+      }
+    ]
+  },
+  "accessories": {
+    "defaultLabel": "全部需要",
+    "options": [
+      {
+        "value": "magnet",
+        "checked": true,
+        "label": "专用磁铁",
+        "quantityBasis": "moduleCount",
+        "unit": "套",
+        "pageConfiguredPriceCny": "1.5",
+        "anonymousDisplayedPriceCny": null
+      },
+      {
+        "value": "cable",
+        "checked": true,
+        "label": "成品排线",
+        "quantityBasis": "moduleCount",
+        "unit": "条",
+        "pageConfiguredPriceCny": "8",
+        "anonymousDisplayedPriceCny": null
+      },
+      {
+        "value": "netCable",
+        "checked": true,
+        "label": "成品网线",
+        "quantityBasis": "receivingCards",
+        "unit": "根",
+        "pageConfiguredPriceCny": "15",
+        "anonymousDisplayedPriceCny": null
+      },
+      {
+        "value": "pc5v",
+        "checked": true,
+        "label": "5V电源线",
+        "quantityBasis": "receivingCards",
+        "unit": "根",
+        "pageConfiguredPriceCny": "10",
+        "anonymousDisplayedPriceCny": null
+      },
+      {
+        "value": "pc220v",
+        "checked": true,
+        "label": "220V三芯线",
+        "quantityBasis": "powerSupplies",
+        "unit": "根",
+        "pageConfiguredPriceCny": "12",
+        "anonymousDisplayedPriceCny": null
+      }
+    ]
+  },
+  "coverage": {
+    "moduleQueries": 8,
+    "productIdsRequested": 117,
+    "productIdsWithParameters": 115,
+    "productIdsWithoutParameters": [
+      "186",
+      "211"
+    ],
+    "multiSpecProducts": 8,
+    "multiSpecVariants": 18,
+    "moduleModelCount": 33
+  }
+}

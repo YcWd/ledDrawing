@@ -1,0 +1,43 @@
+{
+  "defaultTypeId": "indoor",
+  "controlMode": "sync",
+  "loadTier": 4,
+  "defaultSkus": {
+    "module": "dz-111",
+    "power": "dz-152",
+    "receiver": "dz-144",
+    "processor": "dz-179"
+  },
+  "accessories": [
+    {
+      "kind": "magnet",
+      "sku": "dz-acc-magnet",
+      "enabled": true
+    },
+    {
+      "kind": "ribbon",
+      "sku": "dz-acc-cable",
+      "enabled": true
+    },
+    {
+      "kind": "network",
+      "sku": "dz-acc-netCable",
+      "enabled": true
+    },
+    {
+      "kind": "power5v",
+      "sku": "dz-acc-pc5v",
+      "enabled": true
+    },
+    {
+      "kind": "power220v",
+      "sku": "dz-acc-pc220v",
+      "enabled": true
+    }
+  ],
+  "spareBps": 100,
+  "markupBps": 0,
+  "taxBps": 0,
+  "rounding": "half_up_fen",
+  "validityDays": 3
+}

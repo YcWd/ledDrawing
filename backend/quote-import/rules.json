@@ -1,0 +1,18 @@
+{
+  "defaultTypeId": "indoor",
+  "controlMode": "sync",
+  "loadTier": 4,
+  "defaultSkus": {"module": "M320", "power": "P200", "receiver": "R1", "processor": "CP1"},
+  "accessories": [
+    {"kind": "magnet", "sku": "A1", "enabled": true},
+    {"kind": "ribbon", "sku": "A2", "enabled": true},
+    {"kind": "network", "sku": "A3", "enabled": true},
+    {"kind": "power5v", "sku": "A4", "enabled": true},
+    {"kind": "power220v", "sku": "A5", "enabled": true}
+  ],
+  "spareBps": 100,
+  "markupBps": 0,
+  "taxBps": 0,
+  "rounding": "half_up_fen",
+  "validityDays": 3
+}

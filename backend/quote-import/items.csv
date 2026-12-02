@@ -1,0 +1,13 @@
+id,kind,typeId,brandId,name,model,active,sortOrder
+module-demo,module,indoor,demo,演示模组,DEMO-320,true,10
+psu-demo,power,,demo,演示电源,DEMO-200W,true,20
+receiver-demo,receiver,,demo,演示接收卡,DEMO-R,true,30
+processor-demo,processor,,demo,演示处理器,DEMO-P,true,40
+structure-demo,structure,,demo,演示结构,DEMO-S,true,50
+cabinet-demo,cabinet,,demo,演示箱体,DEMO-C,true,60
+distribution-demo,distribution,,demo,演示配电柜,DEMO-D,true,70
+magnet-demo,accessory,,demo,演示磁铁,DEMO-A1,true,80
+ribbon-demo,accessory,,demo,演示排线,DEMO-A2,true,81
+network-demo,accessory,,demo,演示成品网线,DEMO-A3,true,82
+power5-demo,accessory,,demo,演示5V电源线,DEMO-A4,true,83
+power220-demo,accessory,,demo,演示220V电源线,DEMO-A5,true,84

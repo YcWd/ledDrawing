@@ -1,10 +1,14 @@
 # LED 绘图与效果图视频工具
 
-Windows 桌面工具。顶部可切换“绘图工具”和“效果图视频工具”，两种工作台独立保留当前编辑状态。计算、素材解码、合成和导出都在本地完成。
+仓库包含 Flutter macOS / Windows 桌面应用，以及原有 Electron 工具。两者均提供绘图和效果图视频功能。
 
-## 使用
+## 开发入口
 
-首次安装依赖（需要 Node.js 22.12 或更高版本）：
+现有 Flutter 桌面应用的后续开发从[开发接续说明](docs/development.md)开始。开发顺序、任务依赖和验收条件见[开发任务清单](docs/led-quote-tasks.md)，报价字段、计价与参考站调研见[自动报价需求](docs/led-quote-requirements.md)。
+
+## 原有 Electron 工具的使用
+
+以下 Electron 命令在 `frontend/` 下执行。首次安装依赖需要 Node.js 22.12 或更高版本。
 
 ```powershell
 npm install
@@ -85,17 +89,26 @@ npm test
 
 `npm run test:effect` 检查真实文件上传、屏体编辑和切换、PNG 导出、5 秒 WebM 与 MP4 编码后重新解码、取消导出及编辑锁定。
 
-`npm run test:text-fit` 检查窄梯形、长文本、多行旋转、弧形、折角、圆柱及网格凹陷，分别验证开启和关闭文字跟随变形时，未裁剪的文字像素均落在可用区域内。结果写入 `outputs/text-auto-fit/`，不执行构建。
+`npm run test:text-fit` 检查窄梯形、长文本、多行旋转、弧形、折角、圆柱及网格凹陷，分别验证开启和关闭文字跟随变形时，未裁剪的文字像素均落在可用区域内。结果写入 `frontend/outputs/text-auto-fit/`，不执行构建。
 
 ## 目录
 
-- `electron/`：窗口、隔离的 preload 与本地保存。
-- `src/model.mjs`：参数校验和理论用钢量计算。
-- `src/drawing.mjs`：共用的独立 SVG 图纸生成器。
-- `src/app.mjs`：表单、预览与 PNG 栅格化。
-- `src/workspace.mjs`：工作台切换。
-- `src/effect/`：效果工具场景模型、曲面纹理合成、三栏界面与视频导出。
-- `demo.svg`：用户提供的参考图，原样保留。
+- `frontend/` 存放 Flutter 桌面应用、Electron 工具和 Cloudflare Pages 官网。
+- `backend/` 存放 Cloudflare Worker、D1 迁移、部署脚本和后端测试。
+- 根目录维护跨模块文档和 GitHub Actions。
+
+- `.tmp/` 用于开发临时文件、调试日志和临时测试产物。Git 只保留目录占位文件。
+- `frontend/flutter_app/test/` 存放 Flutter 单元与组件测试，`frontend/flutter_app/integration_test/` 存放 Flutter 集成测试。
+- `backend/test/` 存放 Cloudflare 后端测试。`frontend/tests/` 继续存放现有 Node.js / Electron 测试和测试样本。
+- `frontend/electron/`：窗口、隔离的 preload 与本地保存。
+- `frontend/src/model.mjs`：参数校验和理论用钢量计算。
+- `frontend/src/drawing.mjs`：共用的独立 SVG 图纸生成器。
+- `frontend/src/app.mjs`：表单、预览与 PNG 栅格化。
+- `frontend/src/workspace.mjs`：工作台切换。
+- `frontend/src/effect/`：效果工具场景模型、曲面纹理合成、三栏界面与视频导出。
+- `frontend/demo.svg`：用户提供的参考图，原样保留。
+
+开发机可以跨项目共用 Flutter/Dart 和 Node.js SDK。项目依赖及其版本由各模块的清单和锁文件管理。现有 Electron 依赖使用 `frontend/package-lock.json`，Flutter 使用 `frontend/flutter_app/pubspec.lock`。后端在 `backend/` 单独管理 Wrangler 和测试依赖的版本。
 
 参考网站：https://www.gjgds.com/steel/
 

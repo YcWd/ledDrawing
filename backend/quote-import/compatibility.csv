@@ -1,0 +1,5 @@
+fromSku,toSku,relation
+M320,R1,module_receiver
+R1,CP1,receiver_processor
+M320,P200,module_power
+M320,C1,module_cabinet

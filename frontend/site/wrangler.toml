@@ -1,0 +1,11 @@
+name = "led-drawing"
+compatibility_date = "2026-11-30"
+pages_build_output_dir = "."
+
+[[services]]
+binding = "LED_API"
+service = "led-drawing-api"
+
+[[env.production.services]]
+binding = "LED_API"
+service = "led-drawing-api"

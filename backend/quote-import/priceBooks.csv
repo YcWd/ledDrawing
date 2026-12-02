@@ -1,0 +1,2 @@
+id,name,currency,priority,roles
+demo-cost,"演示价，仅管理员",CNY,10,admin
