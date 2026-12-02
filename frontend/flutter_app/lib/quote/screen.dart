@@ -84,7 +84,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
   final _equipmentSkus = <String, String>{};
   final _equipmentChoices = <String, String>{};
   final _equipmentItemIds = <String, String>{};
-  final _equipmentOptions = <String, List<_Json>>{};
   final _accessories = <String, bool>{};
   _Json? _catalog;
   _Json? _result;
@@ -100,22 +99,23 @@ class _QuoteScreenState extends State<QuoteScreen> {
   String? _controlBrand;
   String? _powerBrand;
   int? _loadTier;
-  List<_Json> _models = [];
   DrawingQuoteInput? _drawing;
   String? _drawingOwner;
   String? _resultOwner;
   String? _notice;
   bool _loading = false;
-  bool _loadingModels = false;
   bool _working = false;
   bool _vertical = false;
-  int _modelRequest = 0;
   int _revision = 0;
 
   CloudProjects get _cloud => widget.cloud;
   static List<_Json> _rows(Object? value) =>
       (value as List? ?? const []).cast<_Json>();
   _Json get _defaults => (_catalog?['defaults'] as _Json?) ?? {};
+  Iterable<_Json> get _models => _rows(_catalog?['models']).where(
+    (row) =>
+        row['typeId'] == _type && (_brand == null || row['brandId'] == _brand),
+  );
   _Json? get _selectedModel =>
       _models.where((row) => row['id'] == _model).firstOrNull;
   List<_Json> get _variants => _rows(_selectedModel?['variants']);
@@ -205,19 +205,22 @@ class _QuoteScreenState extends State<QuoteScreen> {
     });
     final previousCatalog = _catalog?['catalogVersion'];
     try {
-      final catalog = await _cloud.quoteJson('catalog');
+      final catalog = await _cloud.quoteJson(
+        'catalog',
+        query: {'include': 'variants'},
+      );
       if (!mounted) return;
+      if (catalog['models'] is! List)
+        throw const FormatException('型号目录暂不可用，请刷新目录。');
       setState(() {
         _catalog = catalog;
         final types = _rows(catalog['types']);
         if (!types.any((row) => row['id'] == _type))
           _type = _defaults['typeId'] as String?;
-        final brands = _rows(catalog['brands']);
-        if (!brands.any((row) => row['id'] == _brand)) _brand = null;
+        if (!_moduleBrands().containsKey(_brand)) _brand = null;
         _controlMode ??= _defaults['controlMode'] as String?;
         _loadTier ??= _defaults['loadTier'] as int?;
         if (previousCatalog != catalog['catalogVersion']) {
-          _equipmentOptions.clear();
           _equipmentItemIds.clear();
           _equipmentSkus.clear();
           _equipmentChoices.clear();
@@ -227,38 +230,13 @@ class _QuoteScreenState extends State<QuoteScreen> {
           _tax.text = _percent(_defaults['taxBps'] as int? ?? 0);
           _spares.text = _percent(_defaults['spareBps'] as int? ?? 100);
         }
+        _matchModule();
         _invalidate();
       });
-      await _loadModels();
     } on Object catch (error) {
       if (mounted) setState(() => _notice = _error(error));
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _loadModels() async {
-    final type = _type;
-    if (type == null) return;
-    final request = ++_modelRequest;
-    setState(() => _loadingModels = true);
-    try {
-      final response = await _cloud.quoteJson(
-        'models',
-        query: {'typeId': type, if (_brand != null) 'brandId': _brand!},
-      );
-      if (!mounted || request != _modelRequest) return;
-      setState(() {
-        _models = _rows(response['models']);
-        _matchModule();
-        _loadingModels = false;
-      });
-    } on Object catch (error) {
-      if (mounted && request == _modelRequest)
-        setState(() {
-          _notice = _error(error);
-          _loadingModels = false;
-        });
     }
   }
 
@@ -303,46 +281,29 @@ class _QuoteScreenState extends State<QuoteScreen> {
         _drawing = drawing;
         _drawingOwner = _cloud.userId;
         _matchModule();
+        if (_sku == null) _findDrawingType();
       });
       if (_sku == null) {
-        unawaited(_findDrawingType());
+        setState(() => _notice = '目录没有匹配的模组。请选择规格，或使用手输尺寸。');
       }
     } on Object {
       setState(() => _notice = '请先修正绘图工具中的排布或电源参数。');
     }
   }
 
-  Future<void> _findDrawingType() async {
-    final revision = _revision;
-    final drawing = _drawing;
-    final request = ++_modelRequest;
-    if (_catalog == null || drawing == null) return;
-    setState(() => _loadingModels = true);
-    try {
-      for (final type in _rows(_catalog?['types'])) {
-        final id = type['id'] as String;
-        final value = await _cloud.quoteJson('models', query: {'typeId': id});
-        if (!mounted || revision != _revision || request != _modelRequest)
-          return;
-        final models = _rows(value['models']);
-        if (!models.any((row) => _rows(row['variants']).any(_matchesDrawing)))
-          continue;
-        setState(() {
-          _brand = null;
-          _type = id;
-          _models = models;
-          _matchModule();
-        });
+  void _findDrawingType() {
+    final models = _rows(_catalog?['models']);
+    for (final type in _rows(_catalog?['types'])) {
+      final id = type['id'] as String;
+      if (models.any(
+        (row) =>
+            row['typeId'] == id && _rows(row['variants']).any(_matchesDrawing),
+      )) {
+        _brand = null;
+        _type = id;
+        _matchModule();
         return;
       }
-      if (mounted && revision == _revision)
-        setState(() => _notice = '目录没有匹配的模组。请选择规格，或使用手输尺寸。');
-    } on Object catch (error) {
-      if (mounted && revision == _revision)
-        setState(() => _notice = _error(error));
-    } finally {
-      if (mounted && request == _modelRequest)
-        setState(() => _loadingModels = false);
     }
   }
 
@@ -512,26 +473,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
     });
   }
 
-  Future<void> _loadEquipment(String kind) async {
-    if (_equipmentOptions.containsKey(kind)) return;
-    final revision = _revision;
-    final options = _rows(_catalog?['options'])
-        .where((row) => row['kind'] == kind);
-    final items = await Future.wait(
-      options.map((item) async {
-        final value = await _cloud.quoteJson('items/${item['id']}/variants');
-        return _rows(value['variants'])
-            .map((variant) => {...variant, 'itemName': item['name']});
-      }),
-    );
-    if (!mounted || revision != _revision) return;
-    _equipmentOptions[kind] = items.expand((row) => row).toList();
-  }
-
   Future<void> _equipment(String kind) => _run((revision) async {
-    await _loadEquipment(kind);
-    if (!mounted || revision != _revision) return;
-    final rows = _equipmentOptions[kind] ?? [];
+    final rows = {
+      for (final item in _rows(
+        _catalog?['options'],
+      ).where((row) => row['kind'] == kind))
+        for (final variant in _rows(item['variants']))
+          variant['sku'] as String: '${item['name']} · ${variant['name']}',
+    };
     var mode =
         _equipmentChoices[kind] ??
         (['structure', 'cabinet', 'distribution'].contains(kind)
@@ -554,11 +503,12 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   'own': '自备',
                 }, (value) => setLocal(() => mode = value!)),
                 if (mode != 'default')
-                  _select<String>('规格', sku, {
-                    for (final row in rows)
-                      row['sku'] as String:
-                          '${row['itemName']} · ${row['name']}',
-                  }, (value) => setLocal(() => sku = value)),
+                  _select<String>(
+                    '规格',
+                    sku,
+                    rows,
+                    (value) => setLocal(() => sku = value),
+                  ),
               ],
             ),
           ),
@@ -580,7 +530,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ),
       ),
     );
-    if (!mounted || change == null) return;
+    if (!mounted || revision != _revision || change == null) return;
     _edit(() {
       _equipmentChoices[kind] = change.mode;
       _overrides.remove(kind);
@@ -626,9 +576,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
       return;
     }
     await _run((revision) async {
-      final list = await _cloud.quoteJson('items/$item/variants');
-      if (!mounted || revision != _revision) return;
-      final variants = _rows(list['variants']);
+      final selected = _rows(_catalog?['options'])
+          .where((row) => row['kind'] == kind && row['id'] == item)
+          .firstOrNull;
+      final variants = _rows(selected?['variants']);
       if (variants.isEmpty) throw const FormatException('这个型号暂无可选规格。');
       final sku = variants.length == 1
           ? variants.single['sku'] as String
@@ -646,7 +597,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 ],
               ),
             );
-      if (!mounted || sku == null) return;
+      if (!mounted || revision != _revision || sku == null) return;
       _edit(() {
         _equipmentItemIds[kind] = item;
         _equipmentSkus[kind] = sku;
@@ -1386,9 +1337,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
                                           _overrides.clear();
                                           _model = null;
                                           _sku = null;
-                                          _models = [];
+                                          _matchModule();
                                         });
-                                        unawaited(_loadModels());
                                       },
                               ),
                           ],
@@ -1441,9 +1391,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
                               _overrides.clear();
                               _model = null;
                               _sku = null;
-                              _models = [];
+                              _matchModule();
                             });
-                            unawaited(_loadModels());
                           },
                   ),
                   _select<String>(
@@ -1453,7 +1402,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                       for (final row in _models)
                         row['id'] as String: '${row['name']} · ${row['model']}',
                     },
-                    disabled || _loadingModels
+                    disabled
                         ? null
                         : (value) => _edit(() {
                             _model = value;
@@ -1473,7 +1422,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                         for (final row in _variants)
                           row['sku'] as String: row['name'] as String,
                       },
-                      disabled || _loadingModels
+                      disabled
                           ? null
                           : (value) => _edit(() {
                               _sku = value;
@@ -1638,7 +1587,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ),
         const SizedBox(height: 16),
         FilledButton(
-          onPressed: disabled || _loadingModels ? null : _preview,
+          onPressed: disabled ? null : _preview,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
           child: const Text('生成报价'),
         ),
@@ -1822,8 +1771,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
           ],
         ),
       ),
-      if (_loading || _loadingModels || _working)
-        const LinearProgressIndicator(),
+      if (_loading || _working) const LinearProgressIndicator(),
       if (_notice case final notice?)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),

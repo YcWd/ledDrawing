@@ -69,10 +69,9 @@ function activeCatalog(doc) {
 }
 
 async function licensedPrice(request, db, doc, sku) {
-  if (!request.headers.has('Authorization')) return { priceVisibility: 'hidden' };
-  const { user } = await requireUser(request, db);
-  if (!doc.priceBooks.some(book => book.roles.includes(user.role))) return { priceVisibility: 'hidden' };
-  const entry = choosePrice(doc, sku, user.role, new Date().toISOString());
+  const role = (await access(request, db))?.role ?? 'guest';
+  if (!doc.priceBooks.some(book => book.roles.includes(role))) return { priceVisibility: 'hidden' };
+  const entry = choosePrice(doc, sku, role, new Date().toISOString());
   if (!entry) return { priceVisibility: 'visible', status: 'unpriced', unitPriceFen: null };
   const unitPriceFen = entry.taxBasis === 'inclusive'
     ? Number((BigInt(entry.unitPriceFen) * 10000n + BigInt(Math.floor((10000 + entry.taxBps) / 2))) /
@@ -175,19 +174,6 @@ async function readQuote(request, db, match, format) {
 
 export async function quoteRequest(request, url, db) {
   const route = url.pathname.slice(prefix.length);
-  const referencePriceMatch = /^reference-prices\/([a-zA-Z0-9_-]{1,64})$/.exec(route);
-  if (referencePriceMatch) {
-    if (request.method !== 'GET') throw new ApiError(405, 'METHOD_NOT_ALLOWED', { Allow: 'GET' });
-    await requireUser(request, db, 'quote:publish');
-    const observation = await db.prepare(`
-      SELECT source, observed_on AS observedOn, amount_fen AS amountFen,
-        currency, unit, source_url AS sourceUrl, tax_basis AS taxBasis
-      FROM quote_reference_prices WHERE source = 'dzping' AND sku = ?
-      ORDER BY observed_on DESC LIMIT 1
-    `).bind(referencePriceMatch[1]).first();
-    if (!observation) throw new ApiError(404, 'REFERENCE_PRICE_NOT_FOUND');
-    return json({ sku: referencePriceMatch[1], ...observation });
-  }
   const variantMatch = /^items\/([a-zA-Z0-9_-]{1,64})\/variants$/.exec(route);
   const priceMatch = /^prices\/([a-zA-Z0-9_-]{1,64})$/.exec(route);
   const quoteMatch = /^quotes\/([a-f0-9-]{36})(\/export)?$/.exec(route);
@@ -210,9 +196,12 @@ export async function quoteRequest(request, url, db) {
   const itemIndex = new Map(items.map(item => [item.id, item]));
   const itemForSku = sku => itemIndex.get(bySku.get(sku)?.itemId);
   const validSku = sku => itemForSku(sku) !== undefined;
+  const withVariants = item => ({ ...item, variants: sorted(byItem.get(item.id)).map(publicVariant) });
 
   if (route === 'catalog') {
     const visibleBrands = new Set(items.map(item => item.brandId));
+    const includeVariants = url.searchParams.get('include') === 'variants';
+    const options = items.filter(item => item.kind !== 'module' && item.kind !== 'accessory');
     return json({
       ...versions,
       types: sorted(doc.types),
@@ -223,7 +212,8 @@ export async function quoteRequest(request, url, db) {
       ])),
       controlModes: modes,
       loadTiers: [4, 6, 8, 10],
-      options: items.filter(item => item.kind !== 'module' && item.kind !== 'accessory'),
+      options: includeVariants ? options.map(withVariants) : options,
+      ...(includeVariants ? { models: items.filter(item => item.kind === 'module').map(withVariants) } : {}),
       defaults: {
         typeId: doc.rules.defaultTypeId, controlMode: doc.rules.controlMode, loadTier: doc.rules.loadTier,
         skus: doc.rules.defaultSkus, accessories: doc.rules.accessories,
@@ -241,9 +231,7 @@ export async function quoteRequest(request, url, db) {
     }
     const models = items.filter(item => item.kind === 'module' && item.typeId === typeId &&
       (!brandId || item.brandId === brandId));
-    return json({ ...versions, models: models.map(item => ({
-      ...item, variants: sorted(byItem.get(item.id)).map(publicVariant),
-    })) });
+    return json({ ...versions, models: models.map(withVariants) });
   }
   if (variantMatch) {
     const item = items.find(item => item.id === variantMatch[1]);

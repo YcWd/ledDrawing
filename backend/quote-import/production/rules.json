@@ -1,5 +1,6 @@
 {
   "defaultTypeId": "indoor",
+  "catalogEstimates": true,
   "controlMode": "sync",
   "loadTier": 4,
   "defaultSkus": {

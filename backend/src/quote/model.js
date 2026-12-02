@@ -9,7 +9,10 @@ export const specifications = {
   accessory: {},
 };
 
-export const optionalSpecifications = { module: { voltage: 'decimal' }, power: { maxModules: 'moduleLimit' } };
+export const optionalSpecifications = {
+  module: { voltage: 'decimal' }, power: { maxModules: 'moduleLimit' },
+  receiver: { moduleCols: 'moduleLimit', moduleRows: 'moduleLimit' },
+};
 
 export const units = ['个', '张', '台', '套', '根', '米', '㎡', '项', '次', '条'];
 export const modes = ['sync', 'async', 'dual'];
@@ -110,7 +113,7 @@ export function validateRelease(input) {
   });
   input.priceBooks.forEach((row, i) => {
     if (!name(row.name) || row.currency !== 'CNY' || !rank(row.priority) ||
-        !Array.isArray(row.roles) || !row.roles.length || row.roles.some(role => !['member', 'admin'].includes(role))) {
+        !Array.isArray(row.roles) || !row.roles.length || row.roles.some(role => !['guest', 'member', 'admin'].includes(role))) {
       issue(`priceBooks.${i}`, 'INVALID_PRICE_BOOK');
     }
   });
@@ -152,6 +155,7 @@ export function validateRelease(input) {
     defaultSkus: Object.fromEntries(['module', 'power', 'receiver', 'processor'].map(kind => [kind, r.defaultSkus[kind] ?? null])),
     accessories: r.accessories.map(({ kind, sku, enabled }) => ({ kind, sku, enabled })),
     spareBps: r.spareBps, markupBps: r.markupBps, taxBps: r.taxBps, rounding: r.rounding, validityDays: r.validityDays,
+    ...(r.catalogEstimates ? { catalogEstimates: true } : {}),
   };
   return { issues, document };
 }
@@ -165,6 +169,7 @@ function validateRules(r, skus, items, issue) {
   if (!object(r) || !object(r.defaultSkus) || !Array.isArray(r.accessories) ||
       !r.accessories.every(object) || ![4, 6, 8, 10].includes(r.loadTier) ||
       !modes.includes(r.controlMode) || r.rounding !== 'half_up_fen' ||
+      (r.catalogEstimates !== undefined && typeof r.catalogEstimates !== 'boolean') ||
       !integer(r.validityDays) || r.validityDays > 365 ||
       ![['spareBps', 10000], ['markupBps', 10000], ['taxBps', 2500]]
         .every(([field, max]) => Number.isInteger(r[field]) && r[field] >= 0 && r[field] <= max)) {

@@ -1,2 +1,2 @@
 id,name,currency,priority,roles
-verified-procurement,审核后的人民币采购价,CNY,10,admin
+standard,商品标准价,CNY,20,guest|member|admin
