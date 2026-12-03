@@ -28,7 +28,7 @@ typedef _PostMessageNative = Int32 Function(IntPtr, Uint32, IntPtr, IntPtr);
 typedef _ReleaseCaptureNative = Int32 Function();
 typedef _SendMessageNative = IntPtr Function(IntPtr, Uint32, IntPtr, IntPtr);
 
-/// 桌面窗口控制：隐藏原生标题栏、拖动、最小化 / 最大化 / 关闭。
+/// 桌面窗口控制：配置标题栏、拖动、最小化 / 最大化 / 关闭。
 ///
 /// macOS 通过 Objective-C runtime 调用 AppKit，Windows 通过 user32.dll，
 /// 因此不需要引入窗口插件，也不需要重新编译原生 Runner。
@@ -113,15 +113,7 @@ class WindowControls {
       _msgInt(window, _sel('setTitlebarAppearsTransparent:'), 1);
       _msgInt(window, _sel('setTitleVisibility:'), 1); // NSWindowTitleHidden
       _msgInt(window, _sel('setMovableByWindowBackground:'), 1);
-      // 隐藏系统红黄绿按钮，改由自绘标题栏接管。
-      for (final kind in const [0, 1, 2]) {
-        final button = _msgInt(window, _sel('standardWindowButton:'), kind);
-        if (button != nullptr) {
-          _msgInt(button, _sel('setHidden:'), 1);
-        }
-      }
       _configured = true;
-      stderr.writeln('[titlebar] native chrome hidden');
     } catch (error) {
       // 窗口样式设置失败时保留系统标题栏，不影响功能。
       stderr.writeln('[titlebar] configuration failed: $error');

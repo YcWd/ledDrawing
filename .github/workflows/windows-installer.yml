@@ -24,6 +24,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.50.1'
           cache: true
 
       - name: 拉取依赖
@@ -33,8 +34,10 @@ jobs:
       - name: 验证 Flutter 与 Windows 凭据存储
         working-directory: frontend/flutter_app
         run: |
-          flutter test --no-pub
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path test -PathType Container) {
+            flutter test --no-pub
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           flutter test --no-pub -d windows integration_test/cloud_credentials_test.dart
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

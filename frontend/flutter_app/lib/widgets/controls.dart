@@ -1,83 +1,266 @@
-import 'package:flutter/material.dart';
-import '../theme.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forui/forui.dart';
+
+Future<T?> showAppDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+}) => showFDialog<T>(
+  context: context,
+  builder: (context, _, _) => builder(context),
+  barrierDismissible: barrierDismissible,
+  useRootNavigator: true,
+  useSafeArea: true,
+);
+
+FToasterEntry showAppToast(
+  BuildContext context,
+  String message, {
+  bool error = false,
+  Duration duration = const Duration(seconds: 5),
+}) => showFToast(
+  context: context,
+  title: Text(message),
+  variant: error ? .destructive : .primary,
+  alignment: FToastAlignment.bottomCenter,
+  duration: duration,
+);
+
+class AppDialog extends StatelessWidget {
+  const AppDialog({
+    super.key,
+    required this.title,
+    this.content,
+    this.actions = const [],
+  });
+
+  final Widget title;
+  final Widget? content;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => FDialog(
+    animation: ModalRoute.of(context)?.animation,
+    builder: (context, style) => Material(
+      type: MaterialType.transparency,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            DefaultTextStyle.merge(
+              style: style.titleTextStyle,
+              child: Semantics(header: true, child: title),
+            ),
+            if (content case final body?)
+              Flexible(child: SingleChildScrollView(child: body)),
+            if (actions.isNotEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Wrap(spacing: 8, runSpacing: 8, children: actions),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class AppAccordion extends StatefulWidget {
+  const AppAccordion({
+    super.key,
+    required this.title,
+    required this.child,
+    this.subtitle,
+    this.expanded,
+    this.onChange,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+  final bool? expanded;
+  final ValueChanged<bool>? onChange;
+
+  @override
+  State<AppAccordion> createState() => _AppAccordionState();
+}
+
+class _AppAccordionState extends State<AppAccordion> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) => FAccordion(
+    control: FAccordionControl.lifted(
+      expanded: (_) => widget.expanded ?? _expanded,
+      onChange: (_, next) {
+        if (widget.expanded == null) setState(() => _expanded = next);
+        widget.onChange?.call(next);
+      },
+    ),
+    children: [
+      FAccordionItem(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text(widget.title),
+            if (widget.subtitle case final subtitle?)
+              Text(
+                subtitle,
+                style: context.theme.typography.body.xs.copyWith(
+                  color: context.theme.colors.mutedForeground,
+                ),
+              ),
+          ],
+        ),
+        child: widget.child,
+      ),
+    ],
+  );
+}
+
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      label,
+      style: context.theme.typography.body.md.copyWith(
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
 
 class PanelCard extends StatelessWidget {
-  final String title;
-  final Widget? trailing;
-  final List<Widget> children;
-  final EdgeInsetsGeometry padding;
-  final Color color;
   const PanelCard({
     super.key,
     required this.title,
     this.trailing,
     required this.children,
-    this.padding = const EdgeInsets.all(15),
-    this.color = kEffectPanel,
   });
 
+  final String title;
+  final Widget? trailing;
+  final List<Widget> children;
+
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 13),
-      padding: padding,
-      decoration: BoxDecoration(
-        color: color,
-        border: Border.all(color: kBorderStrong),
-        borderRadius: BorderRadius.circular(12),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: FCard(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Row(
+              children: [
+                Expanded(child: SectionHeading(title)),
+                if (trailing case final widget?) widget,
+              ],
+            ),
+            ...children,
+          ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kTextSub))),
-              if (trailing != null) trailing!,
-            ],
-          ),
-          const SizedBox(height: 13),
-          ...children,
-        ],
-      ),
-    );
-  }
+    ),
+  );
 }
 
 class FieldLabel extends StatelessWidget {
+  const FieldLabel(this.label, this.child, {super.key, this.hint});
+
   final String label;
   final Widget child;
   final String? hint;
-  const FieldLabel(this.label, this.child, {super.key, this.hint});
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 11, color: kMuted, height: 1.7)),
-          const SizedBox(height: 5),
-          child,
-          if (hint != null) ...[
-            const SizedBox(height: 5),
-            Text(hint!, style: const TextStyle(fontSize: 10, color: kFaint, height: 1.8)),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => FLabel(
+    layout: .vertical,
+    label: Text(label),
+    description: hint == null ? null : Text(hint!),
+    child: child,
+  );
+}
+
+/// Preserves the caller-owned controller and reports changes from editing only.
+class AppTextField extends StatefulWidget {
+  const AppTextField({
+    super.key,
+    required this.controller,
+    this.label,
+    this.hint,
+    this.description,
+    this.error,
+    this.enabled = true,
+    this.autofocus = false,
+    this.obscureText = false,
+    this.keyboardType,
+    this.maxLines = 1,
+    this.maxLength,
+    this.onChanged,
+    this.onSubmitted,
+    this.onEditingComplete,
+  });
+
+  final TextEditingController controller;
+  final String? label, hint, description, error;
+  final bool enabled, autofocus, obscureText;
+  final TextInputType? keyboardType;
+  final int? maxLines, maxLength;
+  final ValueChanged<String>? onChanged, onSubmitted;
+  final VoidCallback? onEditingComplete;
+
+  @override
+  State<AppTextField> createState() => _AppTextFieldState();
+}
+
+class _AppTextFieldState extends State<AppTextField> {
+  bool _userEdit = false;
+
+  @override
+  Widget build(BuildContext context) => FTextField(
+    control: FTextFieldControl.managed(
+      controller: widget.controller,
+      onChange: (next) {
+        if (!_userEdit) return;
+        _userEdit = false;
+        widget.onChanged?.call(next.text);
+      },
+    ),
+    inputFormatters: [
+      if (widget.maxLength case final limit?)
+        LengthLimitingTextInputFormatter(limit),
+      TextInputFormatter.withFunction((before, after) {
+        _userEdit = before.text != after.text;
+        return after;
+      }),
+    ],
+    label: widget.label == null ? null : Text(widget.label!),
+    description: widget.description == null ? null : Text(widget.description!),
+    error: widget.error == null ? null : Text(widget.error!),
+    hint: widget.hint,
+    enabled: widget.enabled,
+    autofocus: widget.autofocus,
+    obscureText: widget.obscureText,
+    keyboardType: widget.keyboardType,
+    maxLines: widget.maxLines,
+    maxLength: widget.maxLength,
+    onSubmit: widget.onSubmitted,
+    onEditingComplete: widget.onEditingComplete,
+  );
 }
 
 class NumberField extends StatelessWidget {
-  final String label;
-  final TextEditingController controller;
-  final ValueChanged<String>? onChanged;
-  final String? hint;
-  final String? unit;
-  final double? min, max;
-  final bool integer;
-  final bool enabled;
   const NumberField({
     super.key,
     required this.label,
@@ -91,60 +274,192 @@ class NumberField extends StatelessWidget {
     this.enabled = true,
   });
 
+  final String label;
+  final TextEditingController controller;
+  final ValueChanged<String>? onChanged;
+  final String? hint;
+  final String? unit;
+  final double? min, max;
+  final bool integer;
+  final bool enabled;
+
   @override
-  Widget build(BuildContext context) {
-    return FieldLabel(
-      unit == null ? label : '$label  $unit',
-      TextField(
-        controller: controller,
-        enabled: enabled,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-        onChanged: onChanged,
-        style: const TextStyle(fontSize: 12, color: kText),
-        decoration: InputDecoration(isDense: true, hintText: min != null && max != null ? '$min – $max' : null),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: AppTextField(
+      controller: controller,
+      onChanged: onChanged,
+      label: unit == null ? label : '$label  $unit',
+      description: hint,
+      hint: min != null && max != null ? '$min – $max' : null,
+      enabled: enabled,
+      keyboardType: const TextInputType.numberWithOptions(
+        decimal: true,
+        signed: true,
       ),
-      hint: hint,
-    );
-  }
+    ),
+  );
 }
 
 class SelectField<T> extends StatelessWidget {
-  final String label;
-  final T value;
-  final List<DropdownMenuItem<T>> items;
-  final ValueChanged<T?> onChanged;
   const SelectField({
     super.key,
-    required this.label,
+    this.label,
     required this.value,
     required this.items,
     required this.onChanged,
   });
 
+  final String? label;
+  final T? value;
+  final Map<T, String> items;
+  final ValueChanged<T?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => FSelect<T>.rich(
+    label: label == null ? null : Text(label!),
+    enabled: onChanged != null && items.isNotEmpty,
+    control: FSelectControl.lifted(
+      value: items.containsKey(value) ? value : null,
+      onChange: (next) => onChanged?.call(next),
+    ),
+    format: (value) => items[value] ?? '',
+    children: [
+      for (final entry in items.entries)
+        FSelectItem<T>(
+          value: entry.key,
+          title: Text(entry.value, overflow: TextOverflow.ellipsis),
+        ),
+    ],
+  );
+}
+
+/// Groups related desktop actions and wraps only when the window is narrow.
+class InlineControls extends StatelessWidget {
+  const InlineControls({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: children,
+  );
+}
+
+class ChoiceButton extends StatelessWidget {
+  const ChoiceButton({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onPress,
+    this.unselectedVariant = .outline,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onPress;
+  final FButtonVariant unselectedVariant;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    child: FButton(
+      mainAxisSize: MainAxisSize.min,
+      variant: selected ? .secondary : unselectedVariant,
+      onPress: onPress,
+      child: Flexible(
+        child: Text(
+          label,
+          style: selected && onPress != null
+              ? TextStyle(color: context.theme.colors.primary)
+              : null,
+        ),
+      ),
+    ),
+  );
+}
+
+class AppIconButton extends StatelessWidget {
+  const AppIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPress,
+    this.selected,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPress;
+  final bool? selected;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    child: Tooltip(
+      message: tooltip,
+      child: FButton.icon(
+        variant: selected == true ? .secondary : .ghost,
+        onPress: onPress,
+        child: Icon(
+          icon,
+          semanticLabel: tooltip,
+          color: selected == null || onPress == null
+              ? null
+              : selected == true
+              ? context.theme.colors.primary
+              : context.theme.colors.mutedForeground,
+        ),
+      ),
+    ),
+  );
+}
+
+class ValueSlider extends StatelessWidget {
+  const ValueSlider({
+    super.key,
+    required this.value,
+    this.min = 0,
+    required this.max,
+    this.divisions,
+    required this.onChanged,
+    this.label,
+  });
+
+  final double value;
+  final double min;
+  final double max;
+  final int? divisions;
+  final ValueChanged<double>? onChanged;
+  final String? label;
+
   @override
   Widget build(BuildContext context) {
-    return FieldLabel(
-      label,
-      DropdownButtonFormField<T>(
-        value: value,
-        items: items,
-        onChanged: onChanged,
-        isExpanded: true,
-        decoration: const InputDecoration(isDense: true),
-        style: const TextStyle(fontSize: 12, color: kText),
-        dropdownColor: kPanel,
-      ),
+    final span = max - min;
+    final position = FSliderValue(max: (value.clamp(min, max) - min) / span);
+    void update(FSliderValue selection) =>
+        onChanged?.call(min + span * selection.max);
+    return FSlider(
+      enabled: onChanged != null,
+      control: divisions == null
+          ? FSliderControl.liftedContinuous(value: position, onChange: update)
+          : FSliderControl.liftedDiscrete(value: position, onChange: update),
+      marks: [
+        if (divisions case final count?)
+          for (var i = 0; i <= count; i++)
+            FSliderMark(value: i / count, tick: false),
+      ],
+      label: label == null ? null : Text(label!),
+      semanticValueFormatterCallback: (fraction) =>
+          (min + span * fraction).toStringAsFixed(2),
     );
   }
 }
 
 class SliderRow extends StatelessWidget {
-  final String label;
-  final double value;
-  final double min, max;
-  final double step;
-  final String displayed;
-  final ValueChanged<double> onChanged;
   const SliderRow({
     super.key,
     required this.label,
@@ -156,136 +471,107 @@ class SliderRow extends StatelessWidget {
     required this.onChanged,
   });
 
+  final String label;
+  final double value, min, max, step;
+  final String displayed;
+  final ValueChanged<double> onChanged;
+
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 11, color: kMuted))),
-            Text(displayed, style: const TextStyle(fontSize: 10, color: kBlue, fontFeatures: [FontFeature.tabularFigures()])),
-          ],
-        ),
-        Slider(
-          value: value.clamp(min, max),
-          min: min,
-          max: max,
-          divisions: ((max - min) / step).round(),
-          activeColor: kBlue,
-          onChanged: onChanged,
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ValueSlider(
+    label: '$label  $displayed',
+    value: value,
+    min: min,
+    max: max,
+    divisions: ((max - min) / step).round(),
+    onChanged: onChanged,
+  );
 }
 
 class CheckRow extends StatelessWidget {
+  const CheckRow({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
   final String label;
   final bool value;
   final ValueChanged<bool?> onChanged;
-  const CheckRow({super.key, required this.label, required this.value, required this.onChanged});
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: Checkbox(value: value, onChanged: onChanged, activeColor: kBlue, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 11, color: kTextSub))),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: FCheckbox(label: Text(label), value: value, onChange: onChanged),
+  );
 }
 
 class SideButton extends StatelessWidget {
-  final String label;
-  final VoidCallback? onPressed;
-  final Color? color;
-  final Color? textColor;
-  final bool primary;
   const SideButton(
     this.label, {
     super.key,
     this.onPressed,
-    this.color,
-    this.textColor,
     this.primary = false,
+    this.destructive = false,
+    this.inline = false,
   });
 
+  final String label;
+  final VoidCallback? onPressed;
+  final bool primary;
+  final bool destructive;
+  final bool inline;
+
   @override
-  Widget build(BuildContext context) {
-    return ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color ?? kInset,
-        foregroundColor: textColor ?? kTextSub,
-        side: primary ? null : const BorderSide(color: kBorderStrong),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-        textStyle: const TextStyle(fontSize: 11),
-      ),
-      child: Text(label, textAlign: TextAlign.center),
-    );
-  }
+  Widget build(BuildContext context) => FButton(
+    onPress: onPressed,
+    mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
+    variant: destructive ? .destructive : (primary ? .primary : .outline),
+    child: Flexible(child: Text(label, textAlign: TextAlign.center)),
+  );
 }
 
 class ColorField extends StatelessWidget {
   final String label;
   final Color value;
   final ValueChanged<Color> onChanged;
-  const ColorField({super.key, required this.label, required this.value, required this.onChanged});
+  const ColorField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () async {
-        final color = await showDialog<Color>(
+  Widget build(BuildContext context) => FieldLabel(
+    label,
+    FButton(
+      variant: .outline,
+      onPress: () async {
+        final color = await showAppDialog<Color>(
           context: context,
-          builder: (_) => AlertDialog(
-            backgroundColor: kPanel,
-            title: Text(label, style: const TextStyle(fontSize: 13, color: kText)),
-            content: SingleChildScrollView(
-              child: SizedBox(
-                width: 320,
-                height: 320,
-                child: ColorPicker(initial: value, onPicked: (c) => Navigator.of(context).pop(c)),
+          builder: (context) => AppDialog(
+            title: Text(label),
+            content: SizedBox(
+              width: 320,
+              child: ColorPicker(
+                initial: value,
+                onPicked: (color) => Navigator.of(context).pop(color),
               ),
             ),
           ),
         );
         if (color != null) onChanged(color);
       },
-      child: FieldLabel(
-        label,
-        Container(
-          height: 34,
-          decoration: BoxDecoration(color: kInset, border: Border.all(color: kBorder), borderRadius: BorderRadius.circular(6)),
-          padding: const EdgeInsets.all(3),
-          child: Row(
-            children: [
-              Container(width: 26, height: 26, decoration: BoxDecoration(color: value, borderRadius: BorderRadius.circular(4))),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text('#${value.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
-                    style: const TextStyle(fontSize: 11, color: kText), overflow: TextOverflow.ellipsis),
-              ),
-            ],
-          ),
+      prefix: Icon(Icons.square, color: value),
+      child: Flexible(
+        child: Text(
+          '#${value.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
+          overflow: TextOverflow.ellipsis,
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 // 简易调色面板：色相滑块 + 常用色板，避免引入额外依赖。
@@ -300,17 +586,29 @@ class ColorPicker extends StatefulWidget {
 
 class _ColorPickerState extends State<ColorPicker> {
   static const palette = <Color>[
-    Color(0xFFFFFFFF), Color(0xFF050505), Color(0xFFFF3B3B), Color(0xFFFFE636),
-    Color(0xFF36E5ED), Color(0xFF4CDE72), Color(0xFFEF4BCA), Color(0xFFED4856),
-    Color(0xFF3D61E9), Color(0xFF228822), Color(0xFF253248), Color(0xFF141A24),
-    Color(0xFFFF5F5F), Color(0xFF969696), Color(0xFFCC2222), Color(0xFF666666),
+    Color(0xFFFFFFFF),
+    Color(0xFF050505),
+    Color(0xFFFF3B3B),
+    Color(0xFFFFE636),
+    Color(0xFF36E5ED),
+    Color(0xFF4CDE72),
+    Color(0xFFEF4BCA),
+    Color(0xFFED4856),
+    Color(0xFF3D61E9),
+    Color(0xFF228822),
+    Color(0xFF253248),
+    Color(0xFF141A24),
+    Color(0xFFFF5F5F),
+    Color(0xFF969696),
+    Color(0xFFCC2222),
+    Color(0xFF666666),
   ];
   late int _argb;
 
   @override
   void initState() {
     super.initState();
-    _argb = widget.initial.value;
+    _argb = widget.initial.toARGB32();
   }
 
   @override
@@ -321,25 +619,37 @@ class _ColorPickerState extends State<ColorPicker> {
           spacing: 8,
           runSpacing: 8,
           children: palette.map((c) {
-            return GestureDetector(
-              onTap: () => setState(() => _argb = c.value),
-              child: Container(width: 34, height: 34, decoration: BoxDecoration(color: c, border: Border.all(color: _argb == c.value ? kBlue : kBorder))),
+            return FButton.icon(
+              onPress: () => setState(() => _argb = c.toARGB32()),
+              variant: _argb == c.toARGB32() ? .secondary : .outline,
+              child: Icon(
+                Icons.square,
+                color: c,
+                semanticLabel: c.toARGB32().toRadixString(16),
+              ),
             );
           }).toList(),
         ),
         const SizedBox(height: 14),
         for (final channel in ['R', 'G', 'B'])
-          Slider(
-            value: ((_argb >> {'R': 16, 'G': 8, 'B': 0}[channel]!) & 0xFF).toDouble(),
+          ValueSlider(
+            label: channel,
+            value: ((_argb >> {'R': 16, 'G': 8, 'B': 0}[channel]!) & 0xFF)
+                .toDouble(),
             max: 255,
-            activeColor: kBlue,
             onChanged: (v) {
               final shift = {'R': 16, 'G': 8, 'B': 0}[channel]!;
-              setState(() => _argb = (_argb & ~(0xFF << shift)) | (v.round() << shift));
+              setState(
+                () => _argb = (_argb & ~(0xFF << shift)) | (v.round() << shift),
+              );
             },
           ),
-        const Spacer(),
-        SideButton('确定', primary: true, onPressed: () => widget.onPicked(Color(_argb))),
+        const SizedBox(height: 12),
+        SideButton(
+          '确定',
+          primary: true,
+          onPressed: () => widget.onPicked(Color(_argb)),
+        ),
       ],
     );
   }

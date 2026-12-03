@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forui/forui.dart';
+
+import '../widgets/controls.dart';
 
 import '../services/cloud_projects.dart';
 
@@ -155,18 +158,19 @@ class _ProjectDialogState extends State<ProjectDialog> {
   );
 
   Future<void> _open(CloudProject project) async {
-    final open = await showDialog<bool>(
+    final open = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: Text('打开「${project.name}」'),
         content: const Text('当前绘图参数将被替换，未保存的改动会丢失。'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
+          FButton(
+            variant: .ghost,
+            onPress: () => Navigator.pop(context, false),
             child: const Text('取消'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
+          FButton(
+            onPress: () => Navigator.pop(context, true),
             child: const Text('打开'),
           ),
         ],
@@ -189,7 +193,7 @@ class _ProjectDialogState extends State<ProjectDialog> {
     final signedIn = _cloud.userId != null;
     return PopScope(
       canPop: !_busy,
-      child: AlertDialog(
+      child: AppDialog(
         title: Text(signedIn ? '云项目 · ${_cloud.username}' : '云项目'),
         content: SizedBox(
           width: 420,
@@ -199,45 +203,47 @@ class _ProjectDialogState extends State<ProjectDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!_ready && !_busy)
-                  OutlinedButton(
-                    onPressed: () => _run(_load),
+                  FButton(
+                    variant: .outline,
+                    onPress: () => _run(_load),
                     child: const Text('重试'),
                   ),
                 if (_ready && !signedIn) ...[
-                  TextField(
+                  AppTextField(
                     controller: _username,
                     enabled: !_busy,
                     autofocus: true,
-                    decoration: const InputDecoration(labelText: '用户名'),
+                    label: '用户名',
                   ),
                   const SizedBox(height: 8),
-                  TextField(
+                  AppTextField(
                     controller: _password,
                     enabled: !_busy,
                     obscureText: true,
                     onSubmitted: (_) => _authenticate(false),
-                    decoration: const InputDecoration(labelText: '密码'),
+                    label: '密码',
                   ),
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      TextButton(
-                        onPressed: _busy ? null : () => _authenticate(true),
+                      FButton(
+                        variant: .ghost,
+                        onPress: _busy ? null : () => _authenticate(true),
                         child: const Text('注册'),
                       ),
-                      FilledButton(
-                        onPressed: _busy ? null : () => _authenticate(false),
+                      FButton(
+                        onPress: _busy ? null : () => _authenticate(false),
                         child: const Text('登录'),
                       ),
                     ],
                   ),
                 ],
                 if (_ready && signedIn) ...[
-                  TextField(
+                  AppTextField(
                     controller: _name,
                     enabled: !_busy,
-                    decoration: const InputDecoration(labelText: '项目名称'),
+                    label: '项目名称',
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -245,38 +251,40 @@ class _ProjectDialogState extends State<ProjectDialog> {
                     alignment: WrapAlignment.end,
                     children: [
                       if (widget.current() != null || _conflict)
-                        OutlinedButton(
-                          onPressed: _busy ? null : () => _save(copy: true),
+                        FButton(
+                          variant: .outline,
+                          onPress: _busy ? null : () => _save(copy: true),
                           child: const Text('另存'),
                         ),
-                      FilledButton(
-                        onPressed: _busy ? null : _save,
+                      FButton(
+                        onPress: _busy ? null : _save,
                         child: const Text('保存当前绘图'),
                       ),
                     ],
                   ),
-                  const Divider(height: 24),
+                  const FDivider(),
                   if (_projects.isEmpty && !_busy) const Text('暂无云项目'),
                   for (final project in _projects)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
+                    FTile(
                       title: Text(
                         project.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: const Icon(Icons.folder_open),
-                      onTap: _busy ? null : () => _open(project),
+                      suffix: const Icon(FLucideIcons.folderOpen),
+                      enabled: !_busy,
+                      onPress: _busy ? null : () => _open(project),
                     ),
                   if (_cursor != null)
-                    TextButton(
-                      onPressed: _busy
+                    FButton(
+                      variant: .ghost,
+                      onPress: _busy
                           ? null
                           : () => _run(() => _list(append: true)),
                       child: const Text('加载更多'),
                     ),
                 ],
-                if (_busy) const LinearProgressIndicator(),
+                if (_busy) const FProgress(),
                 if (_message case final message?)
                   Semantics(
                     liveRegion: true,
@@ -298,17 +306,20 @@ class _ProjectDialogState extends State<ProjectDialog> {
         ),
         actions: [
           if (signedIn) ...[
-            TextButton(
-              onPressed: _busy ? null : () => _run(_list),
+            FButton(
+              variant: .ghost,
+              onPress: _busy ? null : () => _run(_list),
               child: const Text('刷新列表'),
             ),
-            TextButton(
-              onPressed: _busy ? null : () => _run(_cloud.signOut),
+            FButton(
+              variant: .ghost,
+              onPress: _busy ? null : () => _run(_cloud.signOut),
               child: const Text('退出账号'),
             ),
           ],
-          TextButton(
-            onPressed: _busy ? null : () => Navigator.pop(context),
+          FButton(
+            variant: .ghost,
+            onPress: _busy ? null : () => Navigator.pop(context),
             child: const Text('关闭'),
           ),
         ],

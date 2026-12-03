@@ -47,7 +47,7 @@ class Updater {
   Stream<UpdateResult> get results => _results.stream;
 
   /// 检查是否有新版本。返回远端信息；无新版本时返回 null。
-  Future<UpdateInfo?> check() async {
+  Future<UpdateInfo?> check({bool reportFailure = true}) async {
     if (_busy) return _latestInfo;
     _busy = true;
     try {
@@ -74,10 +74,12 @@ class Updater {
     } catch (error) {
       // 网络失败、JSON 解析失败等：静默降级，不打断用户使用。
       stderr.writeln('[updater] check failed: $error');
-      _results.add(UpdateResult(
-        status: UpdateStatus.error,
-        message: '检查更新失败：$error',
-      ));
+      if (reportFailure) {
+        _results.add(UpdateResult(
+          status: UpdateStatus.error,
+          message: '检查更新失败：$error',
+        ));
+      }
       return null;
     } finally {
       _busy = false;

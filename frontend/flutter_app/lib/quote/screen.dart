@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:forui/forui.dart';
+
+import '../widgets/controls.dart';
+import '../widgets/workbench.dart';
 
 import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
-import '../theme.dart';
 
 typedef _Json = Map<String, dynamic>;
 typedef DrawingQuoteInput = ({_Json layout, _Json power, String? projectId});
@@ -487,10 +490,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
             ? 'own'
             : 'default');
     var sku = _equipmentSkus[kind];
-    final change = await showDialog<({String mode, String? sku})>(
+    final change = await showAppDialog<({String mode, String? sku})>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
+        builder: (context, setLocal) => AppDialog(
           title: Text(equipmentNames[kind]!),
           content: SizedBox(
             width: 380,
@@ -513,12 +516,13 @@ class _QuoteScreenState extends State<QuoteScreen> {
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
+            FButton(
+              variant: .ghost,
+              onPress: () => Navigator.pop(context),
               child: const Text('取消'),
             ),
-            FilledButton(
-              onPressed: mode == 'specific' && sku == null
+            FButton(
+              onPress: mode == 'specific' && sku == null
                   ? null
                   : () => Navigator.pop(context, (
                       mode: mode,
@@ -583,7 +587,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
       if (variants.isEmpty) throw const FormatException('这个型号暂无可选规格。');
       final sku = variants.length == 1
           ? variants.single['sku'] as String
-          : await showDialog<String>(
+          : await showAppDialog<String>(
               context: context,
               builder: (context) => SimpleDialog(
                 title: Text(equipmentNames[kind]!),
@@ -607,23 +611,16 @@ class _QuoteScreenState extends State<QuoteScreen> {
     });
   }
 
-  Widget _accessoryField(bool disabled) => Semantics(
-    button: true,
-    child: InkWell(
-      onTap: disabled || _rows(_defaults['accessories']).isEmpty
+  Widget _accessoryField(bool disabled) => FieldLabel(
+    '配件耗材',
+    FButton(
+      variant: .outline,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      suffix: const Icon(FLucideIcons.chevronDown),
+      onPress: disabled || _rows(_defaults['accessories']).isEmpty
           ? null
           : _accessoryMenu,
-      borderRadius: BorderRadius.circular(7),
-      child: InputDecorator(
-        decoration: const InputDecoration(labelText: '配件耗材'),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(_accessorySelection()),
-            const Icon(Icons.arrow_drop_down, size: 22),
-          ],
-        ),
-      ),
+      child: Text(_accessorySelection()),
     ),
   );
 
@@ -659,9 +656,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
       }
     }
 
-    final prices = await showDialog<Map<String, int>>(
+    final prices = await showAppDialog<Map<String, int>>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
         title: const Text('填写缺少的未税单价'),
         content: SizedBox(
           width: 500,
@@ -674,21 +671,27 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   for (final row in missing)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: TextFormField(
-                        decoration: InputDecoration(
-                          labelText: _lineName(row),
-                          suffixText: '元 / ${row['unit']}',
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        onChanged: (value) =>
-                            fields[row['lineKey'] as String] = value.trim(),
+                      child: FormField<String>(
                         validator: (value) =>
                             (value ?? '').trim().isEmpty ||
                                 price(value!) != null
                             ? null
                             : '请输入有效单价',
+                        builder: (field) => FTextField(
+                          label: Text('${_lineName(row)} / 元每${row['unit']}'),
+                          error: field.hasError ? Text(field.errorText!) : null,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          control: FTextFieldControl.managed(
+                            onChange: (value) {
+                              if (value.text == field.value) return;
+                              field.didChange(value.text);
+                              fields[row['lineKey'] as String] = value.text
+                                  .trim();
+                            },
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -697,12 +700,13 @@ class _QuoteScreenState extends State<QuoteScreen> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
+          FButton(
+            variant: .ghost,
+            onPress: () => Navigator.pop(context),
             child: const Text('取消'),
           ),
-          FilledButton(
-            onPressed: () {
+          FButton(
+            onPress: () {
               if (!form.currentState!.validate()) return;
               Navigator.pop(context, {
                 for (final entry in fields.entries)
@@ -725,29 +729,32 @@ class _QuoteScreenState extends State<QuoteScreen> {
   }
 
   Future<int?> _amountDialog(String title, TextEditingController input) =>
-      showDialog<int>(
+      showAppDialog<int>(
         context: context,
         builder: (dialog) {
           String? error;
           return StatefulBuilder(
-            builder: (context, setLocal) => AlertDialog(
+            builder: (context, setLocal) => AppDialog(
               title: Text(title),
-              content: TextField(
+              content: AppTextField(
                 controller: input,
                 autofocus: true,
-                decoration: InputDecoration(labelText: '元', errorText: error),
+                label: '元',
+                error: error,
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialog, -1),
+                FButton(
+                  variant: .ghost,
+                  onPress: () => Navigator.pop(dialog, -1),
                   child: const Text('恢复目录价'),
                 ),
-                TextButton(
-                  onPressed: () => Navigator.pop(dialog),
+                FButton(
+                  variant: .ghost,
+                  onPress: () => Navigator.pop(dialog),
                   child: const Text('取消'),
                 ),
-                FilledButton(
-                  onPressed: () {
+                FButton(
+                  onPress: () {
                     try {
                       Navigator.pop(
                         dialog,
@@ -779,30 +786,23 @@ class _QuoteScreenState extends State<QuoteScreen> {
     var area = current?['quantityMode'] == 'screen_area';
     var unit = current?['unit'] as String? ?? '项';
     String? error;
-    final result = await showDialog<_Json>(
+    final result = await showAppDialog<_Json>(
       context: context,
       builder: (dialog) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
+        builder: (context, setLocal) => AppDialog(
           title: Text(current == null ? '添加配套' : '编辑配套'),
           content: SizedBox(
             width: 380,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(
-                  controller: name,
-                  decoration: const InputDecoration(labelText: '名称'),
-                ),
-                CheckboxListTile(
+                AppTextField(controller: name, label: '名称'),
+                FCheckbox(
                   value: area,
-                  title: const Text('按显示面积计量'),
-                  onChanged: (value) => setLocal(() => area = value!),
+                  label: const Text('按显示面积计量'),
+                  onChange: (value) => setLocal(() => area = value),
                 ),
-                if (!area)
-                  TextField(
-                    controller: quantity,
-                    decoration: const InputDecoration(labelText: '数量'),
-                  ),
+                if (!area) AppTextField(controller: quantity, label: '数量'),
                 if (!area)
                   _select<String>('单位', unit, const {
                     '项': '项',
@@ -813,31 +813,23 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     '米': '米',
                     '㎡': '㎡',
                   }, (value) => setLocal(() => unit = value!)),
-                TextField(
-                  controller: notes,
-                  maxLength: 240,
-                  decoration: const InputDecoration(
-                    labelText: '备注',
-                    counterText: '',
-                  ),
-                ),
-                TextField(
+                AppTextField(controller: notes, maxLength: 240, label: '备注'),
+                AppTextField(
                   controller: price,
-                  decoration: InputDecoration(
-                    labelText: '未税基价 / 元',
-                    errorText: error,
-                  ),
+                  label: '未税基价 / 元',
+                  error: error,
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog),
+            FButton(
+              variant: .ghost,
+              onPress: () => Navigator.pop(dialog),
               child: const Text('取消'),
             ),
-            FilledButton(
-              onPressed: () {
+            FButton(
+              onPress: () {
                 try {
                   if (name.text.trim().isEmpty)
                     throw const FormatException('请输入名称。');
@@ -893,10 +885,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
     TextEditingController field, {
     bool details = false,
     String? hint,
-  }) => TextField(
+  }) => AppTextField(
     controller: field,
     enabled: !_working,
-    decoration: InputDecoration(labelText: name, hintText: hint),
+    label: name,
+    hint: hint,
     onChanged: (_) => details
         ? setState(() {
             _saved = null;
@@ -911,33 +904,21 @@ class _QuoteScreenState extends State<QuoteScreen> {
     T? value,
     Map<T, String> options,
     ValueChanged<T?>? change,
-  ) => InputDecorator(
-    decoration: InputDecoration(labelText: label),
-    child: DropdownButtonHideUnderline(
-      child: DropdownButton<T>(
-        value: options.containsKey(value) ? value : null,
-        isExpanded: true,
-        isDense: true,
-        onChanged: change,
-        items: [
-          for (final entry in options.entries)
-            DropdownMenuItem(
-              value: entry.key,
-              child: Text(entry.value, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-      ),
-    ),
+  ) => SelectField<T>(
+    label: label,
+    value: value,
+    items: options,
+    onChanged: change,
   );
 
-  Widget _section(Widget child) => Material(
-    color: kPanel,
-    shape: RoundedRectangleBorder(
-      side: const BorderSide(color: kBorder),
-      borderRadius: BorderRadius.circular(12),
-    ),
+  static const _contentWidth = 1180.0;
+
+  Widget _section(Widget child) => FCard(
     clipBehavior: Clip.antiAlias,
-    child: child,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: child,
+    ),
   );
 
   Widget _fields(
@@ -961,14 +942,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
     },
   );
 
-  Widget _optionalSection(String title, Widget child) => _section(
-    ExpansionTile(
-      title: Text(title, style: Theme.of(context).textTheme.titleMedium),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-      children: [child],
-    ),
-  );
+  Widget _optionalSection(String title, Widget child) =>
+      _section(AppAccordion(title: title, child: child));
 
   int _validityDays() {
     final days = int.tryParse(_validity.text.trim());
@@ -1051,7 +1026,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
         Text('$label ${_percent((value * 100).round())}%'),
         Semantics(
           label: '$label百分比',
-          child: Slider(
+          child: ValueSlider(
             value: value,
             max: max,
             divisions: max.toInt(),
@@ -1144,12 +1119,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
         /* Incomplete dimensions have no readout. */
       }
     }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: kInset,
-        border: Border.all(color: kBorder),
-        borderRadius: BorderRadius.circular(8),
-      ),
+    return FCard(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: _fields(
@@ -1210,10 +1180,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
         : '已选 $count 项';
   }
 
-  Future<void> _accessoryMenu() => showDialog<void>(
+  Future<void> _accessoryMenu() => showAppDialog<void>(
     context: context,
     builder: (context) => StatefulBuilder(
-      builder: (context, refresh) => AlertDialog(
+      builder: (context, refresh) => AppDialog(
         title: const Text('配件耗材'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1222,8 +1192,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
               spacing: 8,
               children: [
                 for (final enabled in [true, false])
-                  TextButton(
-                    onPressed: () {
+                  FButton(
+                    mainAxisSize: MainAxisSize.min,
+                    variant: .ghost,
+                    onPress: () {
                       _edit(() {
                         for (final row in _rows(_defaults['accessories'])) {
                           final kind = row['kind'] as String;
@@ -1238,15 +1210,15 @@ class _QuoteScreenState extends State<QuoteScreen> {
               ],
             ),
             for (final row in _rows(_defaults['accessories']))
-              CheckboxListTile(
+              FCheckbox(
                 value: _accessories[row['kind']] ?? row['enabled'] as bool,
-                title: Text(
+                label: Text(
                   accessoryNames[row['kind']] ?? row['kind'] as String,
                 ),
-                onChanged: (value) {
+                onChange: (value) {
                   _edit(() {
                     final kind = row['kind'] as String;
-                    _accessories[kind] = value!;
+                    _accessories[kind] = value;
                     if (!value) _overrides.remove('accessory:$kind');
                   });
                   refresh(() {});
@@ -1255,8 +1227,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
+          FButton(
+            variant: .ghost,
+            onPress: () => Navigator.pop(context),
             child: const Text('完成'),
           ),
         ],
@@ -1264,14 +1237,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
     ),
   );
 
-  Widget _form() {
+  Widget _form({required bool showMetrics}) {
     final disabled = _working || _loading;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _section(
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1281,22 +1254,21 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   spacing: 12,
                   runSpacing: 8,
                   children: [
-                    Text(
-                      '屏体设置',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    const SectionHeading('屏体设置'),
+                    InlineControls(
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: disabled ? null : _bringDrawing,
-                          icon: const Icon(Icons.input),
-                          label: const Text('带入绘图'),
+                        FButton(
+                          mainAxisSize: MainAxisSize.min,
+                          variant: .outline,
+                          onPress: disabled ? null : _bringDrawing,
+                          prefix: const Icon(Icons.input),
+                          child: const Text('带入绘图'),
                         ),
                         if (_drawing != null)
-                          TextButton(
-                            onPressed: disabled
+                          FButton(
+                            mainAxisSize: MainAxisSize.min,
+                            variant: .ghost,
+                            onPress: disabled
                                 ? null
                                 : () => _edit(() {
                                     _drawing = null;
@@ -1319,18 +1291,16 @@ class _QuoteScreenState extends State<QuoteScreen> {
                           style: Theme.of(context).textTheme.labelLarge,
                         ),
                         const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        InlineControls(
                           children: [
                             for (final row in _rows(_catalog?['types']))
-                              ChoiceChip(
-                                label: Text(row['name'] as String),
+                              ChoiceButton(
+                                label: row['name'] as String,
                                 selected: _type == row['id'],
-                                onSelected: disabled
+                                onPress: disabled
                                     ? null
-                                    : (selected) {
-                                        if (!selected) return;
+                                    : () {
+                                        if (_type == row['id']) return;
                                         _edit(() {
                                           _type = row['id'] as String;
                                           _brand = null;
@@ -1431,8 +1401,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     ),
                 ], maxColumns: _variants.length > 1 ? 3 : 2),
                 const SizedBox(height: 12),
-                _screenMetrics(),
-                const SizedBox(height: 12),
+                if (showMetrics) ...[
+                  _screenMetrics(),
+                  const SizedBox(height: 12),
+                ],
                 _fields([
                   _select<String>(
                     '控制系统品牌',
@@ -1497,10 +1469,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   const SizedBox(height: 12),
                   _fields([
                     _field('包边 / mm', _border),
-                    SwitchListTile(
+                    FSwitch(
                       value: _vertical,
-                      title: const Text('模组竖装'),
-                      onChanged: disabled
+                      label: const Text('模组竖装'),
+                      enabled: !disabled,
+                      onChange: disabled
                           ? null
                           : (value) => _edit(() => _vertical = value),
                     ),
@@ -1515,13 +1488,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
           '设备规格',
           _fields([
             for (final kind in ['power', 'receiver', 'processor'])
-              ListTile(
+              FTile(
                 title: Text(equipmentNames[kind]!),
                 subtitle: _equipmentSkus[kind] == null
                     ? null
                     : Text(_equipmentSkus[kind]!),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: disabled ? null : () => _equipment(kind),
+                suffix: const Icon(FLucideIcons.chevronRight),
+                enabled: !disabled,
+                onPress: disabled ? null : () => _equipment(kind),
               ),
           ]),
         ),
@@ -1533,18 +1507,19 @@ class _QuoteScreenState extends State<QuoteScreen> {
             children: [
               for (final (id, name, unit) in _serviceDefinitions)
                 Padding(
+                  key: ValueKey(id),
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _serviceRow(id, name, unit),
                 ),
               for (final item in _custom)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
+                FTile(
                   title: Text(item['name'] as String),
-                  onTap: disabled ? null : () => _addCustom(item),
-                  trailing: IconButton(
+                  enabled: !disabled,
+                  onPress: disabled ? null : () => _addCustom(item),
+                  suffix: AppIconButton(
                     tooltip: '移除 ${item['name']}',
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: disabled
+                    icon: FLucideIcons.circleMinus,
+                    onPress: disabled
                         ? null
                         : () => _edit(() {
                             _custom.remove(item);
@@ -1552,10 +1527,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
                           }),
                   ),
                 ),
-              OutlinedButton.icon(
-                onPressed: disabled ? null : () => _addCustom(),
-                icon: const Icon(Icons.add),
-                label: const Text('添加自定义项'),
+              FButton(
+                variant: .outline,
+                onPress: disabled ? null : () => _addCustom(),
+                prefix: const Icon(Icons.add),
+                child: const Text('添加自定义项'),
               ),
             ],
           ),
@@ -1586,11 +1562,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton(
-          onPressed: disabled ? null : _preview,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-          child: const Text('生成报价'),
-        ),
+        FButton(onPress: disabled ? null : _preview, child: const Text('生成报价')),
       ],
     );
   }
@@ -1628,10 +1600,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
             items.any(
               (row) => row['unitPriceFen'] == null && row['quantity'] != null,
             ))
-          OutlinedButton.icon(
-            onPressed: _working ? null : () => _fillMissingPrices(items),
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('填写缺少的单价'),
+          FButton(
+            variant: .outline,
+            onPress: _working ? null : () => _fillMissingPrices(items),
+            prefix: const Icon(Icons.edit_outlined),
+            child: const Text('填写缺少的单价'),
           ),
         const SizedBox(height: 12),
         LayoutBuilder(
@@ -1706,21 +1679,22 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 : '待询价',
           ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        InlineControls(
           children: [
-            FilledButton(
-              onPressed:
+            FButton(
+              mainAxisSize: MainAxisSize.min,
+              onPress:
                   _working || result['status'] != 'priced' || _saved != null
                   ? null
                   : _save,
               child: const Text('保存报价'),
             ),
-            OutlinedButton.icon(
-              onPressed: _working || _saved == null ? null : _export,
-              icon: const Icon(Icons.download),
-              label: const Text('导出 Excel'),
+            FButton(
+              mainAxisSize: MainAxisSize.min,
+              variant: .outline,
+              onPress: _working || _saved == null ? null : _export,
+              prefix: const Icon(Icons.download),
+              child: const Text('导出 Excel'),
             ),
           ],
         ),
@@ -1748,30 +1722,47 @@ class _QuoteScreenState extends State<QuoteScreen> {
         name;
   }
 
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            if (CloudProjects.quoteChannel == 'demo')
-              const Chip(label: Text('演示目录')),
-            const Spacer(),
-            TextButton.icon(
-              onPressed: _working || _loading ? null : _loadCatalog,
-              icon: const Icon(Icons.refresh),
-              label: const Text('刷新目录'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _working ? null : _account,
-              icon: const Icon(Icons.person_outline),
-              label: Text(_cloud.username ?? '账号'),
-            ),
-          ],
+  Widget _toolbar({required bool split}) => WorkbenchBar(
+    windowToolbar: true,
+    navigation: split
+        ? WorkbenchNavigation.whenSidebarCollapsed
+        : WorkbenchNavigation.always,
+    child: Row(
+      spacing: 8,
+      children: [
+        if (CloudProjects.quoteChannel == 'demo')
+          FBadge(child: const Text('演示目录')),
+        const Spacer(),
+        FButton(
+          mainAxisSize: MainAxisSize.min,
+          variant: .ghost,
+          onPress: _working || _loading ? null : _loadCatalog,
+          prefix: const Icon(Icons.refresh),
+          child: const Text('刷新目录'),
         ),
-      ),
-      if (_loading || _working) const LinearProgressIndicator(),
+        Flexible(
+          child: FButton(
+            mainAxisSize: MainAxisSize.min,
+            variant: .outline,
+            onPress: _working ? null : _account,
+            prefix: const Icon(Icons.person_outline),
+            child: Flexible(
+              child: Text(
+                _cloud.username ?? '账号',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _quoteContent({required bool split}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _toolbar(split: split),
+      if (_loading || _working) const FProgress(),
       if (_notice case final notice?)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
@@ -1779,26 +1770,27 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ),
       Expanded(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          primary: false,
+          padding: const EdgeInsets.all(16),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
+              constraints: const BoxConstraints(maxWidth: _contentWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 16,
                 children: [
-                  if (_catalog != null) _form(),
-                  if (_result != null) ...[
-                    const SizedBox(height: 20),
+                  if (_catalog != null)
+                    if (split) _screenMetrics() else _form(showMetrics: true),
+                  if (_result != null)
                     _section(
                       Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
                         child: KeyedSubtree(
                           key: _resultAnchor,
                           child: _output(),
                         ),
                       ),
                     ),
-                  ],
                 ],
               ),
             ),
@@ -1806,5 +1798,27 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ),
       ),
     ],
+  );
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final split = constraints.maxWidth >= 680;
+      final content = WorkbenchContent(child: _quoteContent(split: split));
+      if (!split) return content;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WorkbenchSidebar(
+            width: (constraints.maxWidth * .34).clamp(280.0, 440.0),
+            title: '报价',
+            child: _catalog != null
+                ? _form(showMetrics: false)
+                : const SizedBox.shrink(),
+          ),
+          Expanded(child: content),
+        ],
+      );
+    },
   );
 }
