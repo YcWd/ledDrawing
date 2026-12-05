@@ -15,6 +15,8 @@ import 'services/cloud_projects.dart';
 import 'services/updater.dart';
 import 'services/window_controls.dart';
 import 'settings/appearance.dart';
+import 'settings/appearance_dialog.dart';
+import 'settings/menu.dart';
 import 'settings/screen.dart';
 import 'theme.dart';
 
@@ -50,16 +52,19 @@ class LedApp extends StatefulWidget {
 class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   static const _desktopChannel = MethodChannel('led_structure_studio/desktop');
   static const _toolRailWidth = 52.0;
-  static final _lightMaterialTheme = _materialTheme(
-    appLightTheme,
+  var _lightTheme = appLightTheme;
+  var _flatTheme = flatWorkbenchTheme;
+  var _darkTheme = appDarkTheme;
+  late var _lightMaterialTheme = _materialTheme(
+    _lightTheme,
     WorkbenchColors.light,
   );
-  static final _flatMaterialTheme = _materialTheme(
-    flatWorkbenchTheme,
+  late var _flatMaterialTheme = _materialTheme(
+    _flatTheme,
     WorkbenchColors.flat,
   );
-  static final _darkMaterialTheme = _materialTheme(
-    appDarkTheme,
+  late var _darkMaterialTheme = _materialTheme(
+    _darkTheme,
     WorkbenchColors.dark,
   );
 
@@ -69,8 +74,10 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
         extensions: [colors],
       );
 
-  final _appearance = ValueNotifier(ThemeMode.system);
-  Color? _appearanceAccent;
+  final _appearance = ValueNotifier<AppearanceSettings>((
+    mode: ThemeMode.system,
+    accent: null,
+  ));
   late final _toolTransition = AnimationController(
     vsync: this,
     duration: workbenchTransitionDuration,
@@ -89,6 +96,8 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   _Tool get _tool => _toolHistory[_toolHistoryIndex];
   bool get _useFlatWorkspace => _sidebarCollapsed && !_settingsOpen;
   bool _settingsOpen = false;
+  bool _settingsMenuOpen = false;
+  Future<void>? _menuAccountRestore;
   final _cloud = CloudProjects();
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _drawingKey = GlobalKey<DrawingScreenState>();
@@ -165,33 +174,46 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
 
   Future<void> _restoreAppearance() async {
     try {
-      final settings = await _appearancePreferences.read();
-      _appearanceAccent = settings.accent;
-      final mode = settings.mode;
+      final value = await _appearancePreferences.read();
       if (mounted && !_appearanceChanged) {
-        setState(() => _appearance.value = mode);
-        unawaited(_setNativeAppearance(mode));
+        _applyAppearance(value);
+        unawaited(_setNativeAppearance(value.mode));
       }
     } on Exception catch (error) {
       debugPrint('Could not read appearance: $error');
     }
   }
 
-  void _changeAppearance(ThemeMode mode) {
-    if (_appearance.value == mode) return;
+  void _applyAppearance(AppearanceSettings value) {
+    setState(() {
+      if (_appearance.value.accent != value.accent) {
+        _lightTheme = themeWithAccent(appLightTheme, value.accent);
+        _flatTheme = themeWithAccent(flatWorkbenchTheme, value.accent);
+        _darkTheme = themeWithAccent(appDarkTheme, value.accent);
+        _lightMaterialTheme = _materialTheme(
+          _lightTheme,
+          WorkbenchColors.light,
+        );
+        _flatMaterialTheme = _materialTheme(_flatTheme, WorkbenchColors.flat);
+        _darkMaterialTheme = _materialTheme(_darkTheme, WorkbenchColors.dark);
+      }
+      _appearance.value = value;
+    });
+  }
+
+  void _changeAppearance(AppearanceSettings value) {
+    if (_appearance.value == value) return;
+    final modeChanged = _appearance.value.mode != value.mode;
     _appearanceChanged = true;
-    setState(() => _appearance.value = mode);
-    unawaited(_setNativeAppearance(mode));
+    _applyAppearance(value);
+    if (modeChanged) unawaited(_setNativeAppearance(value.mode));
     _appearanceWrites = _appearanceWrites.then((_) async {
       try {
-        await _appearancePreferences.write((
-          mode: mode,
-          accent: _appearanceAccent,
-        ));
+        await _appearancePreferences.write(value);
       } on Exception catch (error) {
         debugPrint('Could not save appearance: $error');
         final context = _navigatorKey.currentContext;
-        if (context != null && context.mounted && _appearance.value == mode) {
+        if (context != null && context.mounted && _appearance.value == value) {
           showAppToast(context, '外观设置未能保存', error: true);
         }
       }
@@ -207,25 +229,56 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
     }
   }
 
-  Future<void> _openSettings() async {
+  void _openSettings() => _setSettingsMenuOpen(!_settingsMenuOpen);
+
+  void _setSettingsMenuOpen(bool open) {
+    if (_settingsOpen || open == _settingsMenuOpen) return;
+    setState(() => _settingsMenuOpen = open);
+    if (open && _cloud.userId == null && _menuAccountRestore == null) {
+      _menuAccountRestore = _restoreMenuAccount();
+    }
+  }
+
+  Future<void> _restoreMenuAccount() async {
+    try {
+      await _cloud.restore();
+    } on Exception catch (error) {
+      debugPrint('Could not restore menu account: $error');
+    } finally {
+      _menuAccountRestore = null;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _showSettingsDialog(WidgetBuilder builder) async {
     final dialogContext = _navigatorKey.currentContext;
     if (dialogContext == null || _settingsOpen) return;
-    setState(() => _settingsOpen = true);
+    setState(() {
+      _settingsMenuOpen = false;
+      _settingsOpen = true;
+    });
     try {
       await showAppDialog<void>(
         context: dialogContext,
         barrierDismissible: false,
-        builder: (_) => SettingsScreen(
-          appearance: _appearance,
-          onAppearanceChanged: _changeAppearance,
-          cloud: _cloud,
-          version: kAppVersion,
-          updateActivity: _updateActivity,
-          onCheckUpdate: () => _checkUpdate(),
-        ),
+        builder: builder,
       );
     } finally {
       if (mounted) setState(() => _settingsOpen = false);
+    }
+  }
+
+  Future<void> _signOutFromMenu() async {
+    _setSettingsMenuOpen(false);
+    try {
+      await _cloud.signOut();
+    } on Exception {
+      final context = _navigatorKey.currentContext;
+      if (context != null && context.mounted) {
+        showAppToast(context, '退出登录失败', error: true);
+      }
+    } finally {
+      if (mounted) setState(() {});
     }
   }
 
@@ -428,11 +481,35 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                       onPress: () => _switch(tool),
                     ),
                   const Spacer(),
-                  AppIconButton(
-                    icon: TablerIcons.settings,
-                    tooltip: '设置',
-                    selected: _settingsOpen,
-                    onPress: _openSettings,
+                  SettingsMenu(
+                    username: _cloud.username,
+                    version: kAppVersion,
+                    open: _settingsMenuOpen,
+                    onOpenChange: _setSettingsMenuOpen,
+                    onAccount: () => _showSettingsDialog(
+                      (_) => AccountDialog(
+                        cloud: _cloud,
+                        initialRestore: _menuAccountRestore,
+                      ),
+                    ),
+                    onAppearance: () => _showSettingsDialog(
+                      (_) => AppearanceDialog(
+                        appearance: _appearance,
+                        onChanged: _changeAppearance,
+                      ),
+                    ),
+                    onAbout: () => _showSettingsDialog(
+                      (_) => AppAboutDialog(
+                        version: kAppVersion,
+                        updateActivity: _updateActivity,
+                        onCheckUpdate: _checkUpdate,
+                      ),
+                    ),
+                    onCheckUpdate: () {
+                      _setSettingsMenuOpen(false);
+                      unawaited(_checkUpdate());
+                    },
+                    onSignOut: _cloud.userId == null ? null : _signOutFromMenu,
                   ),
                 ],
               ),
@@ -521,7 +598,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final flatWorkspace = _useFlatWorkspace;
-    final themeMode = flatWorkspace ? ThemeMode.light : _appearance.value;
+    final themeMode = _appearance.value.mode;
     final motionDuration = workbenchMotionDuration(context);
     return MaterialApp(
       title: '屏构',
@@ -538,14 +615,15 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
           duration: motionDuration,
           curve: workbenchTransitionCurve,
         ),
-        data: flatWorkspace
-            ? flatWorkbenchTheme
-            : (themeMode == ThemeMode.dark ||
-                  (themeMode == ThemeMode.system &&
-                      MediaQuery.platformBrightnessOf(context) ==
-                          Brightness.dark))
-            ? appDarkTheme
-            : appLightTheme,
+        data:
+            (themeMode == ThemeMode.dark ||
+                (themeMode == ThemeMode.system &&
+                    MediaQuery.platformBrightnessOf(context) ==
+                        Brightness.dark))
+            ? _darkTheme
+            : flatWorkspace
+            ? _flatTheme
+            : _lightTheme,
         child: FToaster(
           child: CallbackShortcuts(
             bindings: {

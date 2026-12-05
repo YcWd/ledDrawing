@@ -41,7 +41,8 @@ class AppearanceDialog extends StatelessWidget {
             builder: (context, constraints) {
               final columns = constraints.maxWidth >= 336 ? 3 : 2;
               const gap = 10.0;
-              final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
+              final width =
+                  (constraints.maxWidth - (columns - 1) * gap) / columns;
               return Wrap(
                 spacing: gap,
                 runSpacing: gap,
@@ -58,7 +59,8 @@ class AppearanceDialog extends StatelessWidget {
                         mode: mode,
                         accent: value.accent,
                         selected: mode == value.mode,
-                        onPressed: () => onChanged((mode: mode, accent: value.accent)),
+                        onPressed: () =>
+                            onChanged((mode: mode, accent: value.accent)),
                       ),
                     ),
                 ],
@@ -66,32 +68,54 @@ class AppearanceDialog extends StatelessWidget {
             },
           ),
           const FDivider(),
-          const SectionHeading('强调色'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (label, accent) in _accents)
-                _AccentSwatch(
-                  label: label,
-                  color: accent ?? appLightTheme.colors.primary,
-                  selected: accent == value.accent,
-                  onPressed: () => onChanged((mode: value.mode, accent: accent)),
-                ),
-              _AccentSwatch(
-                label: '自定强调色',
-                color: _accents.any((entry) => entry.$2 == value.accent)
-                    ? null
-                    : value.accent,
-                selected: !_accents.any((entry) => entry.$2 == value.accent),
-                onPressed: () => _pickAccent(context),
-              ),
-            ],
-          ),
+          _accentPicker(context, value),
         ],
       ),
     ),
   );
+
+  Widget _accentPicker(BuildContext context, AppearanceSettings value) {
+    final custom = !_accents.any((entry) => entry.$2 == value.accent);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final inline = constraints.maxWidth >= 438;
+        final palette = Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: inline ? WrapAlignment.end : WrapAlignment.start,
+          children: [
+            for (final (label, accent) in _accents)
+              _AccentSwatch(
+                label: label,
+                color: accent ?? appLightTheme.colors.primary,
+                selected: accent == value.accent,
+                onPressed: () => onChanged((mode: value.mode, accent: accent)),
+              ),
+            _AccentSwatch(
+              label: '自定强调色',
+              color: custom ? value.accent : null,
+              selected: custom,
+              onPressed: () => _pickAccent(context),
+            ),
+          ],
+        );
+        const title = SectionHeading('强调色');
+        return inline
+            ? Row(
+                spacing: 16,
+                children: [
+                  title,
+                  Expanded(child: palette),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
+                children: [title, palette],
+              );
+      },
+    );
+  }
 
   Future<void> _pickAccent(BuildContext context) async {
     final color = await showAppDialog<Color>(
@@ -268,7 +292,9 @@ class _AccentSwatch extends StatelessWidget {
               ),
               child: color == null || selected
                   ? Icon(
-                      color == null ? TablerIcons.color_picker : TablerIcons.check,
+                      color == null
+                          ? TablerIcons.color_picker
+                          : TablerIcons.check,
                       size: 16,
                       color: color == null
                           ? context.theme.colors.foreground

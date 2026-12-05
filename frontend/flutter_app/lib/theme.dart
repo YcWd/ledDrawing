@@ -179,7 +179,7 @@ FThemeData themeWithAccent(FThemeData base, Color? accent) {
   }
 
   var primary = accent;
-  for (var step = 1; contrast(primary, colors.card) < 4.5; step++) {
+  for (var step = 1; step <= 20 && contrast(primary, colors.card) < 4.5; step++) {
     primary = Color.lerp(accent, target, step / 20)!;
   }
   return _withDialogDefaults(
@@ -194,7 +194,10 @@ FThemeData themeWithAccent(FThemeData base, Color? accent) {
         primaryForeground: contrast(primary, Colors.white) >= 4.5
             ? Colors.white
             : Colors.black,
-        secondary: Color.alphaBlend(primary.withValues(alpha: .15), colors.card),
+        secondary: Color.alphaBlend(
+          primary.withValues(alpha: .15),
+          colors.card,
+        ),
       ),
     ),
   );

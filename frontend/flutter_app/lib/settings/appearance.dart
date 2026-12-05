@@ -16,7 +16,9 @@ class AppearancePreferences {
   Future<AppearanceSettings> read() async {
     final file = await _file();
     if (!await file.exists()) return (mode: ThemeMode.system, accent: null);
-    final lines = (await file.readAsLines()).map((line) => line.trim()).toList();
+    final lines = (await file.readAsLines())
+        .map((line) => line.trim())
+        .toList();
     final mode = switch (lines.firstOrNull) {
       'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,

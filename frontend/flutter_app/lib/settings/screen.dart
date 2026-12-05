@@ -9,83 +9,11 @@ import 'package:material_ui/material_ui.dart';
 import '../services/cloud_projects.dart';
 import '../widgets/controls.dart';
 
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({
-    super.key,
-    required this.appearance,
-    required this.onAppearanceChanged,
-    required this.cloud,
-    required this.version,
-    required this.updateActivity,
-    required this.onCheckUpdate,
-  });
-
-  final ValueListenable<ThemeMode> appearance;
-  final ValueChanged<ThemeMode> onAppearanceChanged;
-  final CloudProjects cloud;
-  final String version;
-  final ValueListenable<({bool busy, double? progress})> updateActivity;
-  final VoidCallback onCheckUpdate;
-
-  @override
-  Widget build(BuildContext context) => AppDialog(
-    title: const Text('设置'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [
-        ValueListenableBuilder(
-          valueListenable: appearance,
-          builder: (context, mode, _) => PanelCard(
-            title: '颜色模式',
-            children: [
-              InlineControls(
-                children: [
-                  for (final (value, label) in const [
-                    (ThemeMode.system, '跟随系统'),
-                    (ThemeMode.light, '浅色'),
-                    (ThemeMode.dark, '深色'),
-                  ])
-                    FRadio(
-                      label: Text(label),
-                      value: mode == value,
-                      onChange: (_) => onAppearanceChanged(value),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        FButton(
-          variant: .outline,
-          onPress: () => showAppDialog<void>(
-            context: context,
-            builder: (_) => AccountDialog(cloud: cloud),
-          ),
-          child: const Text('用户中心'),
-        ),
-        FButton(
-          variant: .outline,
-          onPress: () => showAppDialog<void>(
-            context: context,
-            builder: (_) => AboutDialog(
-              version: version,
-              updateActivity: updateActivity,
-              onCheckUpdate: onCheckUpdate,
-            ),
-          ),
-          child: const Text('关于屏构'),
-        ),
-      ],
-    ),
-  );
-}
-
 class AccountDialog extends StatefulWidget {
-  const AccountDialog({super.key, required this.cloud});
+  const AccountDialog({super.key, required this.cloud, this.initialRestore});
 
   final CloudProjects cloud;
+  final Future<void>? initialRestore;
 
   @override
   State<AccountDialog> createState() => _AccountDialogState();
@@ -114,7 +42,11 @@ class _AccountDialogState extends State<AccountDialog> {
   }
 
   Future<void> _restoreAccount() => _runAccount(() async {
-    if (widget.cloud.userId == null) await widget.cloud.restore();
+    if (widget.initialRestore case final restore? when !_accountLoaded) {
+      await restore;
+    } else if (widget.cloud.userId == null) {
+      await widget.cloud.restore();
+    }
     _accountLoaded = true;
   });
 
@@ -229,8 +161,8 @@ class _AccountDialogState extends State<AccountDialog> {
   }
 }
 
-class AboutDialog extends StatelessWidget {
-  const AboutDialog({
+class AppAboutDialog extends StatelessWidget {
+  const AppAboutDialog({
     super.key,
     required this.version,
     required this.updateActivity,
@@ -265,7 +197,7 @@ class AboutDialog extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        FTile(title: const Text('当前版本'), details: Text('v${version}')),
+        FTile(title: const Text('当前版本'), details: Text('v$version')),
         ValueListenableBuilder(
           valueListenable: updateActivity,
           builder: (context, activity, _) => Column(
