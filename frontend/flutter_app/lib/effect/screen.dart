@@ -40,6 +40,7 @@ class _EffectScreenState extends State<EffectScreen>
   final Map<int, MediaResource> _resources = {};
   final Map<String, TextEditingController> _c = {};
   int _selected = 1, _nextId = 2, _nextResource = 1, _loading = 0;
+  bool _showAnnotations = false;
   bool _playing = true,
       _mesh = false,
       _guides = true,
@@ -628,12 +629,10 @@ class _EffectScreenState extends State<EffectScreen>
     String title,
     List<Widget> children, {
     required double width,
-    bool trailing = false,
     double spacing = 0,
   }) => WorkbenchSidebar(
     title: title,
     width: width,
-    trailing: trailing,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: spacing,
@@ -650,10 +649,22 @@ class _EffectScreenState extends State<EffectScreen>
     ),
   );
 
-  Widget _sceneSection(String title, List<Widget> children) => Column(
+  Widget _sceneSection(
+    String title,
+    List<Widget> children, {
+    Widget? trailing,
+  }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 8,
-    children: [SectionHeading(title), ...children],
+    children: [
+      Row(
+        children: [
+          Expanded(child: SectionHeading(title)),
+          ?trailing,
+        ],
+      ),
+      ...children,
+    ],
   );
 
   Widget _backgroundControls() => Column(
@@ -801,6 +812,66 @@ class _EffectScreenState extends State<EffectScreen>
     );
   }
 
+  Widget _previewToolbar() => WorkbenchBar(
+    toolbar: WorkbenchToolbar.workspace,
+    child: InlineControls(
+      children: [
+        FButton(
+          mainAxisSize: MainAxisSize.min,
+          variant: .ghost,
+          onPress: _history.isEmpty || _recording ? null : () => _restore(true),
+          prefix: const Icon(TablerIcons.arrow_back_up, size: 14),
+          child: const Text('撤销', style: TextStyle(fontSize: 11)),
+        ),
+        FButton(
+          mainAxisSize: MainAxisSize.min,
+          variant: .ghost,
+          onPress: _future.isEmpty || _recording ? null : () => _restore(false),
+          prefix: const Icon(TablerIcons.arrow_forward_up, size: 14),
+          child: const Text('重做', style: TextStyle(fontSize: 11)),
+        ),
+        FButton(
+          mainAxisSize: MainAxisSize.min,
+          variant: .ghost,
+          onPress: _recording
+              ? null
+              : () => setState(() {
+                  _playing = !_playing;
+                  _notify(_playing ? '已恢复预览' : '已暂停预览');
+                }),
+          prefix: Icon(
+            _playing ? TablerIcons.player_pause : TablerIcons.player_play,
+            size: 14,
+          ),
+          child: Text(
+            _playing ? '暂停预览' : '播放预览',
+            style: const TextStyle(fontSize: 11),
+          ),
+        ),
+        Text(
+          '${_scene.width.toInt()} × ${_scene.height.toInt()}',
+          style: TextStyle(
+            fontSize: 10,
+            color: context.theme.colors.mutedForeground,
+          ),
+        ),
+        SizedBox(
+          width: 100,
+          child: SelectField<String>(
+            value: _zoom,
+            items: const {
+              'fit': '适应',
+              '50': '50%',
+              '100': '100%',
+              '150': '150%',
+            },
+            onChanged: (v) => setState(() => _zoom = v ?? 'fit'),
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _centerPanel() {
     final s = _current;
     return Expanded(
@@ -808,71 +879,6 @@ class _EffectScreenState extends State<EffectScreen>
         color: WorkbenchColors.of(context).viewport,
         child: Column(
           children: [
-            WorkbenchBar(
-              toolbar: WorkbenchToolbar.editor,
-              child: InlineControls(
-                children: [
-                  FButton(
-                    mainAxisSize: MainAxisSize.min,
-                    variant: .ghost,
-                    onPress: _history.isEmpty || _recording
-                        ? null
-                        : () => _restore(true),
-                    prefix: const Icon(TablerIcons.arrow_back_up, size: 14),
-                    child: const Text('撤销', style: TextStyle(fontSize: 11)),
-                  ),
-                  FButton(
-                    mainAxisSize: MainAxisSize.min,
-                    variant: .ghost,
-                    onPress: _future.isEmpty || _recording
-                        ? null
-                        : () => _restore(false),
-                    prefix: const Icon(TablerIcons.arrow_forward_up, size: 14),
-                    child: const Text('重做', style: TextStyle(fontSize: 11)),
-                  ),
-                  FButton(
-                    mainAxisSize: MainAxisSize.min,
-                    variant: .ghost,
-                    onPress: _recording
-                        ? null
-                        : () => setState(() {
-                            _playing = !_playing;
-                            _notify(_playing ? '已暂停预览' : '已恢复预览');
-                          }),
-                    prefix: Icon(
-                      _playing
-                          ? TablerIcons.player_pause
-                          : TablerIcons.player_play,
-                      size: 14,
-                    ),
-                    child: Text(
-                      _playing ? '暂停预览' : '播放预览',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  Text(
-                    '${_scene.width.toInt()} × ${_scene.height.toInt()}',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: context.theme.colors.mutedForeground,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 100,
-                    child: SelectField<String>(
-                      value: _zoom,
-                      items: const {
-                        'fit': '适应',
-                        '50': '50%',
-                        '100': '100%',
-                        '150': '150%',
-                      },
-                      onChanged: (v) => setState(() => _zoom = v ?? 'fit'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -1002,689 +1008,753 @@ class _EffectScreenState extends State<EffectScreen>
     );
   }
 
-  Widget _screenList() {
-    return Wrap(
-      spacing: 6,
-      children: [
-        for (final item in _scene.screens)
-          SizedBox(
-            child: FButton(
-              variant: item.id == _selected ? .secondary : .ghost,
-              onPress: () => setState(() {
-                _selected = item.id;
-                _syncControls();
-              }),
-
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: Text(item.name, overflow: TextOverflow.ellipsis),
-              ),
+  Widget _screenList() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 4,
+    children: [
+      for (final item in _scene.screens)
+        FButton.raw(
+          key: ValueKey(item.id),
+          variant: item.id == _selected ? .secondary : .ghost,
+          style: item.id == _selected
+              ? const .context()
+              : .delta(
+                  decoration: .delta([
+                    .exact({
+                      .hovered,
+                      .pressed,
+                    }, .shapeDelta(color: context.theme.colors.muted)),
+                  ]),
+                ),
+          selected: item.id == _selected,
+          onPress: () {
+            if (item.id == _selected) return;
+            setState(() {
+              _selected = item.id;
+              _syncControls();
+            });
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              spacing: 8,
+              children: [
+                Icon(TablerIcons.device_desktop, size: 16),
+                Expanded(
+                  child: Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (item.id == _selected)
+                  const Icon(TablerIcons.check, size: 16)
+                else
+                  const SizedBox(width: 16),
+              ],
             ),
           ),
-      ],
-    );
-  }
+        ),
+    ],
+  );
 
   Widget _rightPanel(double width) {
     final s = _current;
     final hasMedia =
         s != null && (s.content == 'image' || s.content == 'video');
     final isText = s != null && s.content == 'text';
-    return _sidebar(
-      '屏体配置与导出',
-      [
-        PanelCard(
-          title: '屏体列表',
-          trailing: Text(
-            '${_scene.screens.length} / 8',
-            style: TextStyle(color: context.theme.colors.mutedForeground),
-          ),
-          children: [
-            _screenList(),
-            Row(
-              children: [
-                Expanded(
-                  child: SideButton(
-                    '添加屏体',
-                    icon: TablerIcons.plus,
-                    onPressed: _scene.screens.length >= 8 ? null : _addScreen,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: SideButton(
-                    '复制',
-                    onPressed: s == null ? null : _duplicate,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: SideButton(
-                    '删除',
-                    onPressed: s == null ? null : _delete,
-                    destructive: true,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        if (s != null) ...[
-          PanelCard(
-            title: '位置与形状',
+    final sections = <Widget>[
+      _sceneSection(
+        '屏体列表',
+        [
+          _screenList(),
+          InlineControls(
             children: [
-              FieldLabel(
-                '名称',
-                AppTextField(
-                  controller: _c['name']!,
-                  onChanged: (v) {
-                    _beginEdit('name');
-                    setState(() => s.name = v);
-                  },
-                  onEditingComplete: _endEdit,
-                ),
+              SideButton(
+                '添加屏体',
+                icon: TablerIcons.plus,
+                inline: true,
+                onPressed: _scene.screens.length >= 8 ? null : _addScreen,
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: NumberField(
-                      label: 'X / px',
-                      controller: _c['x']!,
-                      onChanged: (v) => _setNum('x', v, (n) => s.x = n),
-                      integer: true,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: NumberField(
-                      label: 'Y / px',
-                      controller: _c['y']!,
-                      onChanged: (v) => _setNum('y', v, (n) => s.y = n),
-                      integer: true,
-                    ),
-                  ),
-                ],
+              SideButton(
+                '复制',
+                inline: true,
+                onPressed: s == null ? null : _duplicate,
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: NumberField(
-                      label: '宽 / px',
-                      controller: _c['sw']!,
-                      onChanged: (v) => _setNum('sw', v, (n) => s.width = n),
-                      integer: true,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: NumberField(
-                      label: '高 / px',
-                      controller: _c['sh']!,
-                      onChanged: (v) => _setNum('sh', v, (n) => s.height = n),
-                      integer: true,
-                    ),
-                  ),
-                ],
+              SideButton(
+                '删除',
+                inline: true,
+                onPressed: s == null ? null : _delete,
+                destructive: true,
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: SelectField<String>(
-                      label: '形状',
-                      value: s.shape,
-                      items: shapeNames,
-                      onChanged: (v) {
-                        if (v == null) return;
-                        _checkpoint();
-                        setState(() => s.shape = v);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: NumberField(
-                      label: '旋转 / °',
-                      controller: _c['rotation']!,
-                      onChanged: (v) =>
-                          _setNum('rotation', v, (n) => s.rotation = n),
-                      integer: true,
-                    ),
-                  ),
-                ],
-              ),
-              SliderRow(
-                label: '弧度 / 折角强度',
-                value: s.bend,
-                min: 0,
-                max: 1,
-                step: 0.01,
-                displayed: _formatOutput('bend', s.bend),
-                onChanged: (v) {
-                  _checkpoint();
-                  setState(() => s.bend = v);
-                },
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: NumberField(
-                      label: '网格列数',
-                      controller: _c['cols']!,
-                      onChanged: (v) => _setNum(
-                        'cols',
-                        v,
-                        (n) => s.cols = n.round(),
-                        integer: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: NumberField(
-                      label: '网格行数',
-                      controller: _c['rows']!,
-                      onChanged: (v) => _setNum(
-                        'rows',
-                        v,
-                        (n) => s.rows = n.round(),
-                        integer: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: SideButton('下移一层', onPressed: () => _moveLayer(-1)),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SideButton('上移一层', onPressed: () => _moveLayer(1)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          PanelCard(
-            title: '屏内内容',
-            children: [
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  for (final content in ['image', 'video', 'text', 'bars'])
-                    FButton(
-                      mainAxisSize: MainAxisSize.min,
-                      variant: s.content == content ? .secondary : .ghost,
-                      onPress: () {
-                        _checkpoint();
-                        setState(() {
-                          s.content = content;
-                          final resource = _resources[s.resource ?? -1];
-                          if (resource != null && resource.kind != s.content)
-                            s.resource = null;
-                        });
-                      },
-
-                      child: Text(
-                        {
-                          'image': '图片',
-                          'video': '视频',
-                          'text': '文字',
-                          'bars': '彩条',
-                        }[content]!,
-                      ),
-                    ),
-                ],
-              ),
-              if (hasMedia) ...[
-                SideButton(
-                  '上传屏内素材',
-                  icon: TablerIcons.plus,
-                  onPressed: _pickMedia,
-                ),
-                const SizedBox(height: 8),
-                _hint(_resources[s.resource]?.name ?? '尚未上传'),
-                SelectField<String>(
-                  label: '填充方式',
-                  value: s.fit,
-                  items: const {
-                    'cover': '等比铺满',
-                    'contain': '完整显示',
-                    'stretch': '拉伸',
-                  },
-                  onChanged: (v) {
-                    if (v == null) return;
-                    _checkpoint();
-                    setState(() => s.fit = v);
-                  },
-                ),
-              ],
-              Row(
-                children: [
-                  if (isText)
-                    Expanded(
-                      child: ColorField(
-                        label: '文字颜色',
-                        value: s.textColor,
-                        onChanged: (color) {
-                          _checkpoint();
-                          setState(() => s.textColor = color);
-                        },
-                      ),
-                    ),
-                  Expanded(
-                    child: ColorField(
-                      label: '背景颜色',
-                      value: s.textBackground,
-                      onChanged: (color) {
-                        _checkpoint();
-                        setState(() => s.textBackground = color);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              if (isText) ...[
-                FieldLabel(
-                  '显示文字',
-                  AppTextField(
-                    controller: _c['text']!,
-                    maxLines: 3,
-                    maxLength: 2000,
-                    onChanged: (v) {
-                      _beginEdit('text');
-                      setState(() => s.text = v);
-                      _precomputeArea(s);
-                    },
-                    onEditingComplete: _endEdit,
-                  ),
-                ),
-                Text(
-                  '水平对齐',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: context.theme.colors.mutedForeground,
-                  ),
-                ),
-                Wrap(
-                  children: [
-                    for (final align in ['left', 'center', 'right', 'justify'])
-                      _choiceButton(
-                        s.textAlign == align,
-                        {
-                          'left': '左对齐',
-                          'center': '居中',
-                          'right': '右对齐',
-                          'justify': '两端对齐',
-                        }[align]!,
-                        () {
-                          _checkpoint();
-                          setState(() => s.textAlign = align);
-                        },
-                      ),
-                  ],
-                ),
-                Text(
-                  '垂直对齐',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: context.theme.colors.mutedForeground,
-                  ),
-                ),
-                Wrap(
-                  children: [
-                    for (final align in ['top', 'middle', 'bottom'])
-                      _choiceButton(
-                        s.textVerticalAlign == align,
-                        {'top': '顶部', 'middle': '居中', 'bottom': '底部'}[align]!,
-                        () {
-                          _checkpoint();
-                          setState(() => s.textVerticalAlign = align);
-                        },
-                      ),
-                  ],
-                ),
-                Text(
-                  '滚动特效',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: context.theme.colors.mutedForeground,
-                  ),
-                ),
-                Wrap(
-                  children: [
-                    for (final scroll in ['fixed', 'forward', 'backward'])
-                      _choiceButton(
-                        s.textScroll == scroll,
-                        {
-                          'fixed': '固定',
-                          'forward': '向前滚动循环',
-                          'backward': '向后滚动循环',
-                        }[scroll]!,
-                        () {
-                          _checkpoint();
-                          setState(() => s.textScroll = scroll);
-                        },
-                      ),
-                  ],
-                ),
-                NumberField(
-                  label: '滚动速度 / px·s⁻¹',
-                  controller: _c['textSpeed']!,
-                  onChanged: (v) =>
-                      _setNum('textSpeed', v, (n) => s.textSpeed = n),
-                  min: 0,
-                  max: 600,
-                  enabled: s.textScroll != 'fixed',
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Text(
-                      '字号',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: context.theme.colors.mutedForeground,
-                      ),
-                    ),
-                    FButton.icon(
-                      variant: .ghost,
-                      onPress: () => _fontStep(-2),
-                      semanticsLabel: '减小字号',
-                      child: const Icon(TablerIcons.minus),
-                    ),
-                    Text(
-                      _formatOutput('fontSizePercent', s.fontSizePercent),
-                      style: TextStyle(color: context.theme.colors.foreground),
-                    ),
-                    FButton.icon(
-                      variant: .ghost,
-                      onPress: () => _fontStep(2),
-                      semanticsLabel: '增大字号',
-                      child: const Icon(TablerIcons.plus),
-                    ),
-                  ],
-                ),
-                ValueSlider(
-                  value: s.fontSizePercent,
-                  min: 1,
-                  max: 200,
-                  divisions: 199,
-                  onChanged: (v) {
-                    _checkpoint();
-                    setState(() => s.fontSizePercent = v.roundToDouble());
-                  },
-                ),
-                _hint('字号百分比以屏体高度为基准；文字放不下时自动缩小，多行文字支持换行。'),
-                SliderRow(
-                  label: '水平角度',
-                  value: s.textAngle,
-                  min: -180,
-                  max: 180,
-                  step: 0.5,
-                  displayed: _formatOutput('textAngle', s.textAngle),
-                  onChanged: (v) {
-                    _checkpoint();
-                    setState(() => s.textAngle = v);
-                  },
-                ),
-              ],
-              SliderRow(
-                label: '内容缩放',
-                value: s.contentZoom,
-                min: 0.2,
-                max: 3,
-                step: 0.01,
-                displayed: _formatOutput('contentZoom', s.contentZoom),
-                onChanged: (v) {
-                  _checkpoint();
-                  setState(() => s.contentZoom = v);
-                },
-              ),
-              SliderRow(
-                label: '画面不透明度',
-                value: s.opacity,
-                min: 0,
-                max: 1,
-                step: 0.01,
-                displayed: _formatOutput('opacity', s.opacity),
-                onChanged: (v) {
-                  _checkpoint();
-                  setState(() => s.opacity = v);
-                },
-              ),
-              SliderRow(
-                label: '亮度',
-                value: s.brightness,
-                min: 0.1,
-                max: 2,
-                step: 0.01,
-                displayed: _formatOutput('brightness', s.brightness),
-                onChanged: (v) {
-                  _checkpoint();
-                  setState(() => s.brightness = v);
-                },
-              ),
-              if (isText) ...[
-                CheckRow(
-                  label: '画面变形（跟随屏体）',
-                  value: s.textFollowShape,
-                  onChanged: (v) {
-                    _checkpoint();
-                    setState(() => s.textFollowShape = v ?? false);
-                    _precomputeArea(s);
-                  },
-                ),
-                _hint('开启：文字随曲面、四角及网格变形；关闭：文字保持平面，并自动缩小至屏体轮廓内。滚动文字按所选方向循环进出。'),
-              ],
-            ],
-          ),
-          PanelCard(
-            title: '包边与阴影',
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: NumberField(
-                      label: '包边 / px',
-                      controller: _c['border']!,
-                      onChanged: (v) =>
-                          _setNum('border', v, (n) => s.border = n),
-                      integer: true,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ColorField(
-                      label: '包边颜色',
-                      value: s.borderColor,
-                      onChanged: (color) {
-                        _checkpoint();
-                        setState(() => s.borderColor = color);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              CheckRow(
-                label: '显示屏体投影',
-                value: s.shadow,
-                onChanged: (v) {
-                  _checkpoint();
-                  setState(() => s.shadow = v ?? false);
-                },
-              ),
-            ],
-          ),
-          PanelCard(
-            title: '标注设置  每屏独立',
-            children: [
-              CheckRow(
-                label: '显示屏体尺寸标注',
-                value: s.dimensions,
-                onChanged: (v) {
-                  _checkpoint();
-                  setState(() => s.dimensions = v ?? false);
-                },
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: NumberField(
-                      label: '实际宽 / mm',
-                      controller: _c['physicalW']!,
-                      onChanged: (v) =>
-                          _setNum('physicalW', v, (n) => s.physicalWidth = n),
-                      integer: true,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: NumberField(
-                      label: '实际高 / mm',
-                      controller: _c['physicalH']!,
-                      onChanged: (v) =>
-                          _setNum('physicalH', v, (n) => s.physicalHeight = n),
-                      integer: true,
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: ColorField(
-                      label: '标注颜色',
-                      value: s.annotationColor,
-                      onChanged: (color) {
-                        _checkpoint();
-                        setState(() => s.annotationColor = color);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: NumberField(
-                      label: '字号 / px',
-                      controller: _c['annotationSize']!,
-                      onChanged: (v) => _setNum(
-                        'annotationSize',
-                        v,
-                        (n) => s.annotationSize = n,
-                      ),
-                      integer: true,
-                    ),
-                  ),
-                ],
-              ),
-              _hint('物理尺寸仅用于标注，不改变画面中的屏体大小。'),
             ],
           ),
         ],
-        PanelCard(
-          title: '自定义标注',
-          children: [
-            FieldLabel(
-              '标注文字',
-              AppTextField(controller: _c['annotationText']!, maxLength: 80),
+        trailing: Text(
+          '${_scene.screens.length} / 8',
+          style: TextStyle(color: context.theme.colors.mutedForeground),
+        ),
+      ),
+      if (!_showAnnotations && s != null) ...[
+        _sceneSection('位置与形状', [
+          FieldLabel(
+            '名称',
+            AppTextField(
+              controller: _c['name']!,
+              onChanged: (v) {
+                _beginEdit('name');
+                setState(() => s.name = v);
+              },
+              onEditingComplete: _endEdit,
             ),
-            Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              children: [
-                for (final mode in ['horizontal', 'vertical', 'free'])
-                  FButton(
-                    mainAxisSize: MainAxisSize.min,
-                    variant: _annotationMode == mode ? .secondary : .ghost,
-                    onPress: () => setState(() => _annotationMode = mode),
-
-                    prefix: const Icon(TablerIcons.plus, size: 14),
-                    child: Text(
-                      {
-                        'horizontal': '横向',
-                        'vertical': '纵向',
-                        'free': '自由',
-                      }[mode]!,
-                    ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: NumberField(
+                  label: 'X / px',
+                  controller: _c['x']!,
+                  onChanged: (v) => _setNum('x', v, (n) => s.x = n),
+                  integer: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: NumberField(
+                  label: 'Y / px',
+                  controller: _c['y']!,
+                  onChanged: (v) => _setNum('y', v, (n) => s.y = n),
+                  integer: true,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: NumberField(
+                  label: '宽 / px',
+                  controller: _c['sw']!,
+                  onChanged: (v) => _setNum('sw', v, (n) => s.width = n),
+                  integer: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: NumberField(
+                  label: '高 / px',
+                  controller: _c['sh']!,
+                  onChanged: (v) => _setNum('sh', v, (n) => s.height = n),
+                  integer: true,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: SelectField<String>(
+                  label: '形状',
+                  value: s.shape,
+                  items: shapeNames,
+                  onChanged: (v) {
+                    if (v == null) return;
+                    _checkpoint();
+                    setState(() => s.shape = v);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: NumberField(
+                  label: '旋转 / °',
+                  controller: _c['rotation']!,
+                  onChanged: (v) =>
+                      _setNum('rotation', v, (n) => s.rotation = n),
+                  integer: true,
+                ),
+              ),
+            ],
+          ),
+          SliderRow(
+            label: '弧度 / 折角强度',
+            value: s.bend,
+            min: 0,
+            max: 1,
+            step: 0.01,
+            displayed: _formatOutput('bend', s.bend),
+            onChanged: (v) {
+              _checkpoint();
+              setState(() => s.bend = v);
+            },
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: NumberField(
+                  label: '网格列数',
+                  controller: _c['cols']!,
+                  onChanged: (v) => _setNum(
+                    'cols',
+                    v,
+                    (n) => s.cols = n.round(),
+                    integer: true,
                   ),
-              ],
-            ),
-            SideButton(
-              '清空自定义标注',
-              onPressed: () {
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: NumberField(
+                  label: '网格行数',
+                  controller: _c['rows']!,
+                  onChanged: (v) => _setNum(
+                    'rows',
+                    v,
+                    (n) => s.rows = n.round(),
+                    integer: true,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: SideButton('下移一层', onPressed: () => _moveLayer(-1)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SideButton('上移一层', onPressed: () => _moveLayer(1)),
+              ),
+            ],
+          ),
+        ]),
+        _sceneSection('屏内内容', [
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final content in ['image', 'video', 'text', 'bars'])
+                FButton(
+                  mainAxisSize: MainAxisSize.min,
+                  variant: s.content == content ? .secondary : .ghost,
+                  onPress: () {
+                    _checkpoint();
+                    setState(() {
+                      s.content = content;
+                      final resource = _resources[s.resource ?? -1];
+                      if (resource != null && resource.kind != s.content)
+                        s.resource = null;
+                    });
+                  },
+
+                  child: Text(
+                    {
+                      'image': '图片',
+                      'video': '视频',
+                      'text': '文字',
+                      'bars': '彩条',
+                    }[content]!,
+                  ),
+                ),
+            ],
+          ),
+          if (hasMedia) ...[
+            SideButton('上传屏内素材', icon: TablerIcons.plus, onPressed: _pickMedia),
+            const SizedBox(height: 8),
+            _hint(_resources[s.resource]?.name ?? '尚未上传'),
+            SelectField<String>(
+              label: '填充方式',
+              value: s.fit,
+              items: const {
+                'cover': '等比铺满',
+                'contain': '完整显示',
+                'stretch': '拉伸',
+              },
+              onChanged: (v) {
+                if (v == null) return;
                 _checkpoint();
-                setState(() => _scene.annotations.clear());
+                setState(() => s.fit = v);
               },
             ),
-            _hint(
-              _annotationMode == null
-                  ? '选择方向后，在画布按住并拖到终点。'
-                  : '标注模式：在画布拖动绘制，Esc 取消。',
-            ),
           ],
-        ),
-        PanelCard(
-          title: '导出设置',
-          children: [
-            Row(
-              children: [
+          Row(
+            children: [
+              if (isText)
                 Expanded(
-                  child: SelectField<String>(
-                    label: '分辨率',
-                    value: _exportSize,
-                    items: const {
-                      'scene': '画布原始尺寸',
-                      '1280': '长边 1280 px',
-                      '1920': '长边 1920 px',
-                      '2560': '长边 2560 px',
+                  child: ColorField(
+                    label: '文字颜色',
+                    value: s.textColor,
+                    onChanged: (color) {
+                      _checkpoint();
+                      setState(() => s.textColor = color);
                     },
-                    onChanged: (v) => setState(() => _exportSize = v ?? '1920'),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SelectField<String>(
-                    label: '视频时长',
-                    value: _duration,
-                    items: const {
-                      '5': '5 秒',
-                      '10': '10 秒',
-                      '15': '15 秒',
-                      '30': '30 秒',
+              Expanded(
+                child: ColorField(
+                  label: '背景颜色',
+                  value: s.textBackground,
+                  onChanged: (color) {
+                    _checkpoint();
+                    setState(() => s.textBackground = color);
+                  },
+                ),
+              ),
+            ],
+          ),
+          if (isText) ...[
+            FieldLabel(
+              '显示文字',
+              AppTextField(
+                controller: _c['text']!,
+                maxLines: 3,
+                maxLength: 2000,
+                onChanged: (v) {
+                  _beginEdit('text');
+                  setState(() => s.text = v);
+                  _precomputeArea(s);
+                },
+                onEditingComplete: _endEdit,
+              ),
+            ),
+            Text(
+              '水平对齐',
+              style: TextStyle(
+                fontSize: 11,
+                color: context.theme.colors.mutedForeground,
+              ),
+            ),
+            Wrap(
+              children: [
+                for (final align in ['left', 'center', 'right', 'justify'])
+                  _choiceButton(
+                    s.textAlign == align,
+                    {
+                      'left': '左对齐',
+                      'center': '居中',
+                      'right': '右对齐',
+                      'justify': '两端对齐',
+                    }[align]!,
+                    () {
+                      _checkpoint();
+                      setState(() => s.textAlign = align);
                     },
-                    onChanged: (v) => setState(() => _duration = v ?? '15'),
                   ),
+              ],
+            ),
+            Text(
+              '垂直对齐',
+              style: TextStyle(
+                fontSize: 11,
+                color: context.theme.colors.mutedForeground,
+              ),
+            ),
+            Wrap(
+              children: [
+                for (final align in ['top', 'middle', 'bottom'])
+                  _choiceButton(
+                    s.textVerticalAlign == align,
+                    {'top': '顶部', 'middle': '居中', 'bottom': '底部'}[align]!,
+                    () {
+                      _checkpoint();
+                      setState(() => s.textVerticalAlign = align);
+                    },
+                  ),
+              ],
+            ),
+            Text(
+              '滚动特效',
+              style: TextStyle(
+                fontSize: 11,
+                color: context.theme.colors.mutedForeground,
+              ),
+            ),
+            Wrap(
+              children: [
+                for (final scroll in ['fixed', 'forward', 'backward'])
+                  _choiceButton(
+                    s.textScroll == scroll,
+                    {
+                      'fixed': '固定',
+                      'forward': '向前滚动循环',
+                      'backward': '向后滚动循环',
+                    }[scroll]!,
+                    () {
+                      _checkpoint();
+                      setState(() => s.textScroll = scroll);
+                    },
+                  ),
+              ],
+            ),
+            NumberField(
+              label: '滚动速度 / px·s⁻¹',
+              controller: _c['textSpeed']!,
+              onChanged: (v) => _setNum('textSpeed', v, (n) => s.textSpeed = n),
+              min: 0,
+              max: 600,
+              enabled: s.textScroll != 'fixed',
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Text(
+                  '字号',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: context.theme.colors.mutedForeground,
+                  ),
+                ),
+                FButton.icon(
+                  variant: .ghost,
+                  onPress: () => _fontStep(-2),
+                  semanticsLabel: '减小字号',
+                  child: const Icon(TablerIcons.minus),
+                ),
+                Text(
+                  _formatOutput('fontSizePercent', s.fontSizePercent),
+                  style: TextStyle(color: context.theme.colors.foreground),
+                ),
+                FButton.icon(
+                  variant: .ghost,
+                  onPress: () => _fontStep(2),
+                  semanticsLabel: '增大字号',
+                  child: const Icon(TablerIcons.plus),
                 ),
               ],
             ),
-            SelectField<String>(
-              label: '视频格式',
-              value: _videoFormat,
-              items: const {'mp4': 'MP4（H.264）', 'webm': 'WebM（VP8）'},
-              onChanged: (v) => setState(() => _videoFormat = v ?? 'mp4'),
+            ValueSlider(
+              value: s.fontSizePercent,
+              min: 1,
+              max: 200,
+              divisions: 199,
+              onChanged: (v) {
+                _checkpoint();
+                setState(() => s.fontSizePercent = v.roundToDouble());
+              },
             ),
-            SideButton(
-              '导出 PNG',
-              icon: TablerIcons.download,
-              onPressed: _recording || _pngBusy ? null : _exportPng,
-              primary: true,
+            _hint('字号百分比以屏体高度为基准；文字放不下时自动缩小，多行文字支持换行。'),
+            SliderRow(
+              label: '水平角度',
+              value: s.textAngle,
+              min: -180,
+              max: 180,
+              step: 0.5,
+              displayed: _formatOutput('textAngle', s.textAngle),
+              onChanged: (v) {
+                _checkpoint();
+                setState(() => s.textAngle = v);
+              },
             ),
-            SideButton(
-              '导出视频',
-              icon: TablerIcons.download,
-              onPressed: _recording ? null : _exportVideo,
-              primary: true,
+          ],
+          SliderRow(
+            label: '内容缩放',
+            value: s.contentZoom,
+            min: 0.2,
+            max: 3,
+            step: 0.01,
+            displayed: _formatOutput('contentZoom', s.contentZoom),
+            onChanged: (v) {
+              _checkpoint();
+              setState(() => s.contentZoom = v);
+            },
+          ),
+          SliderRow(
+            label: '画面不透明度',
+            value: s.opacity,
+            min: 0,
+            max: 1,
+            step: 0.01,
+            displayed: _formatOutput('opacity', s.opacity),
+            onChanged: (v) {
+              _checkpoint();
+              setState(() => s.opacity = v);
+            },
+          ),
+          SliderRow(
+            label: '亮度',
+            value: s.brightness,
+            min: 0.1,
+            max: 2,
+            step: 0.01,
+            displayed: _formatOutput('brightness', s.brightness),
+            onChanged: (v) {
+              _checkpoint();
+              setState(() => s.brightness = v);
+            },
+          ),
+          if (isText) ...[
+            CheckRow(
+              label: '画面变形（跟随屏体）',
+              value: s.textFollowShape,
+              onChanged: (v) {
+                _checkpoint();
+                setState(() => s.textFollowShape = v ?? false);
+                _precomputeArea(s);
+              },
             ),
-            _hint('视频：MP4 / WebM · 30fps · 无声合成\n按实际时长逐帧合成，导出时请保持程序运行。'),
+          ],
+        ]),
+        _sceneSection('包边与阴影', [
+          Row(
+            children: [
+              Expanded(
+                child: NumberField(
+                  label: '包边 / px',
+                  controller: _c['border']!,
+                  onChanged: (v) => _setNum('border', v, (n) => s.border = n),
+                  integer: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ColorField(
+                  label: '包边颜色',
+                  value: s.borderColor,
+                  onChanged: (color) {
+                    _checkpoint();
+                    setState(() => s.borderColor = color);
+                  },
+                ),
+              ),
+            ],
+          ),
+          CheckRow(
+            label: '显示屏体投影',
+            value: s.shadow,
+            onChanged: (v) {
+              _checkpoint();
+              setState(() => s.shadow = v ?? false);
+            },
+          ),
+        ]),
+      ],
+      if (_showAnnotations && s != null)
+        _sceneSection('屏体尺寸标注', [
+          CheckRow(
+            label: '显示屏体尺寸标注',
+            value: s.dimensions,
+            onChanged: (v) {
+              _checkpoint();
+              setState(() => s.dimensions = v ?? false);
+            },
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: NumberField(
+                  label: '实际宽 / mm',
+                  controller: _c['physicalW']!,
+                  onChanged: (v) =>
+                      _setNum('physicalW', v, (n) => s.physicalWidth = n),
+                  integer: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: NumberField(
+                  label: '实际高 / mm',
+                  controller: _c['physicalH']!,
+                  onChanged: (v) =>
+                      _setNum('physicalH', v, (n) => s.physicalHeight = n),
+                  integer: true,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: ColorField(
+                  label: '标注颜色',
+                  value: s.annotationColor,
+                  onChanged: (color) {
+                    _checkpoint();
+                    setState(() => s.annotationColor = color);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: NumberField(
+                  label: '字号 / px',
+                  controller: _c['annotationSize']!,
+                  onChanged: (v) =>
+                      _setNum('annotationSize', v, (n) => s.annotationSize = n),
+                  integer: true,
+                ),
+              ),
+            ],
+          ),
+          _hint('物理尺寸仅用于标注，不改变画面中的屏体大小。'),
+        ]),
+      if (_showAnnotations)
+        _sceneSection('自定义标注', [
+          FieldLabel(
+            '标注文字',
+            AppTextField(controller: _c['annotationText']!, maxLength: 80),
+          ),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final mode in ['horizontal', 'vertical', 'free'])
+                FButton(
+                  mainAxisSize: MainAxisSize.min,
+                  variant: _annotationMode == mode ? .secondary : .ghost,
+                  onPress: () => setState(() => _annotationMode = mode),
+
+                  prefix: const Icon(TablerIcons.plus, size: 14),
+                  child: Text(
+                    {'horizontal': '横向', 'vertical': '纵向', 'free': '自由'}[mode]!,
+                  ),
+                ),
+            ],
+          ),
+          SideButton(
+            '清空自定义标注',
+            onPressed: () {
+              _checkpoint();
+              setState(() => _scene.annotations.clear());
+            },
+          ),
+          _hint(
+            _annotationMode == null
+                ? '选择方向后，在画布按住并拖到终点。'
+                : '标注模式：在画布拖动绘制，Esc 取消。',
+          ),
+        ]),
+    ];
+    return SizedBox(
+      width: width,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.theme.colors.card,
+          border: Border(left: BorderSide(color: context.theme.colors.border)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('屏体设置')),
+                  ButtonSegment(value: true, label: Text('标注设置')),
+                ],
+                selected: {_showAnnotations},
+                showSelectedIcon: false,
+                onSelectionChanged: (value) =>
+                    setState(() => _showAnnotations = value.single),
+              ),
+            ),
+            Divider(height: 1, color: context.theme.colors.border),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: workbenchMotionDuration(context),
+                switchInCurve: workbenchTransitionCurve,
+                switchOutCurve: workbenchTransitionCurve,
+                layoutBuilder: (current, previous) => Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (final child in previous)
+                      ExcludeFocus(
+                        child: ExcludeSemantics(
+                          child: IgnorePointer(child: child),
+                        ),
+                      ),
+                    ?current,
+                  ],
+                ),
+                child: SingleChildScrollView(
+                  key: PageStorageKey(_showAnnotations),
+                  primary: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (index, section) in sections.indexed) ...[
+                        if (index > 0)
+                          Divider(
+                            height: 1,
+                            color: context.theme.colors.border,
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: section,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
-      ],
-      width: width,
-      trailing: true,
+      ),
     );
   }
+
+  Widget _exportBar() => WorkbenchExportBar(
+    title: '导出场景',
+    actions: [
+      Semantics(
+        label: '分辨率',
+        child: SizedBox(
+          width: 132,
+          child: SelectField<String>(
+            value: _exportSize,
+            items: const {
+              'scene': '画布原始尺寸',
+              '1280': '长边 1280 px',
+              '1920': '长边 1920 px',
+              '2560': '长边 2560 px',
+            },
+            onChanged: _recording || _pngBusy
+                ? null
+                : (v) => setState(() => _exportSize = v ?? '1920'),
+          ),
+        ),
+      ),
+      Semantics(
+        label: '视频时长',
+        child: SizedBox(
+          width: 76,
+          child: SelectField<String>(
+            value: _duration,
+            items: const {'5': '5 秒', '10': '10 秒', '15': '15 秒', '30': '30 秒'},
+            onChanged: _recording
+                ? null
+                : (v) => setState(() => _duration = v ?? '15'),
+          ),
+        ),
+      ),
+      Semantics(
+        label: '视频格式',
+        child: SizedBox(
+          width: 132,
+          child: SelectField<String>(
+            value: _videoFormat,
+            items: const {'mp4': 'MP4（H.264）', 'webm': 'WebM（VP8）'},
+            onChanged: _recording
+                ? null
+                : (v) => setState(() => _videoFormat = v ?? 'mp4'),
+          ),
+        ),
+      ),
+      SideButton(
+        '导出 PNG',
+        icon: TablerIcons.download,
+        inline: true,
+        onPressed: _recording || _pngBusy ? null : _exportPng,
+      ),
+      SideButton(
+        '导出视频',
+        icon: TablerIcons.download,
+        inline: true,
+        onPressed: _recording ? null : _exportVideo,
+      ),
+    ],
+  );
 
   Widget _choiceButton(bool active, String label, VoidCallback onPressed) =>
       Padding(
@@ -1763,13 +1833,22 @@ class _EffectScreenState extends State<EffectScreen>
             _leftPanel(WorkbenchSidebar.widthFor(constraints.maxWidth)),
             Expanded(
               child: WorkbenchContent(
-                child: Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _centerPanel(),
-                    _rightPanel(
-                      (constraints.maxWidth * .29).clamp(216.0, 300.0),
+                    _previewToolbar(),
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _centerPanel(),
+                          _rightPanel(
+                            (constraints.maxWidth * .29).clamp(216.0, 300.0),
+                          ),
+                        ],
+                      ),
                     ),
+                    _exportBar(),
                   ],
                 ),
               ),

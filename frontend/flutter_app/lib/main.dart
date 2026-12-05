@@ -31,8 +31,7 @@ void main() {
 enum _Tool {
   drawing('绘图工具', TablerIcons.pencil, TablerIcons.pencil_filled),
   video('视频工具', TablerIcons.video_plus, TablerIcons.video_plus_filled),
-  quote('报价', TablerIcons.receipt, TablerIcons.receipt_filled),
-  settings('设置', TablerIcons.settings);
+  quote('报价', TablerIcons.receipt, TablerIcons.receipt_filled);
 
   const _Tool(this.label, this.icon, [this.selectedIcon]);
 
@@ -87,16 +86,16 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   int _toolHistoryIndex = 0;
   bool _sidebarCollapsed = false;
   _Tool get _tool => _toolHistory[_toolHistoryIndex];
-  bool get _useFlatWorkspace => _sidebarCollapsed && _tool != _Tool.settings;
-  _Tool _previousTool = _Tool.drawing;
-  bool _restoringAccount = false;
-  bool _accountUnavailable = false;
+  bool get _useFlatWorkspace => _sidebarCollapsed && !_settingsOpen;
+  bool _settingsOpen = false;
   final _cloud = CloudProjects();
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _drawingKey = GlobalKey<DrawingScreenState>();
   bool _maximized = false;
-  bool _checkingUpdate = false;
-  double _downloadProgress = 0;
+  final _updateActivity = ValueNotifier<({bool busy, double? progress})>((
+    busy: false,
+    progress: null,
+  ));
   StreamSubscription<UpdateResult>? _updateSub;
   Timer? _timer;
   Timer? _updateTimer;
@@ -128,6 +127,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
     if (Platform.isMacOS) _desktopChannel.setMethodCallHandler(null);
     _toolTransition.dispose();
     _appearance.dispose();
+    _updateActivity.dispose();
     _timer?.cancel();
     _updateTimer?.cancel();
     _updateSub?.cancel();
@@ -138,24 +138,20 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   void _switch(_Tool tool) {
     if (_tool == tool) return;
     setState(() {
-      if (tool == _Tool.settings) _previousTool = _tool;
       _toolHistory.removeRange(_toolHistoryIndex + 1, _toolHistory.length);
       _toolHistory.add(tool);
       _toolHistoryIndex++;
     });
     _animateToolSwitch();
-    _readAccountForSettings();
   }
 
   void _moveInHistory(int step) {
     final index = _toolHistoryIndex + step;
     if (index < 0 || index >= _toolHistory.length) return;
     setState(() {
-      if (_toolHistory[index] == _Tool.settings) _previousTool = _tool;
       _toolHistoryIndex = index;
     });
     _animateToolSwitch();
-    _readAccountForSettings();
   }
 
   void _animateToolSwitch() {
@@ -205,54 +201,33 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
     }
   }
 
-  void _openSettings() => _switch(_Tool.settings);
-
-  void _readAccountForSettings() {
-    if (_tool == _Tool.settings &&
-        _cloud.username == null &&
-        !_restoringAccount) {
-      unawaited(_restoreSettingsAccount());
-    }
-  }
-
-  void _closeSettings() {
-    if (_toolHistoryIndex > 0 &&
-        _toolHistory[_toolHistoryIndex - 1] == _previousTool) {
-      _moveInHistory(-1);
-    } else {
-      _switch(_previousTool);
-    }
-  }
-
-  Future<void> _restoreSettingsAccount() async {
-    setState(() {
-      _restoringAccount = true;
-      _accountUnavailable = false;
-    });
+  Future<void> _openSettings() async {
+    final dialogContext = _navigatorKey.currentContext;
+    if (dialogContext == null || _settingsOpen) return;
+    setState(() => _settingsOpen = true);
     try {
-      await _cloud.restore();
-    } on Exception catch (error) {
-      debugPrint('Could not read account: $error');
-      _accountUnavailable = true;
+      await showAppDialog<void>(
+        context: dialogContext,
+        builder: (_) => SettingsScreen(
+          appearance: _appearance,
+          onAppearanceChanged: _changeAppearance,
+          cloud: _cloud,
+          version: kAppVersion,
+          updateActivity: _updateActivity,
+          onCheckUpdate: () => _checkUpdate(),
+        ),
+      );
     } finally {
-      if (mounted) setState(() => _restoringAccount = false);
+      if (mounted) setState(() => _settingsOpen = false);
     }
   }
-
-  String get _accountLabel =>
-      _cloud.username ??
-      (_restoringAccount
-          ? '正在读取…'
-          : _accountUnavailable
-          ? '无法读取账号'
-          : '未登录');
 
   Future<void> _checkUpdate({bool silent = false}) async {
-    if (_checkingUpdate) return;
-    setState(() => _checkingUpdate = true);
+    if (_updateActivity.value.busy) return;
+    _updateActivity.value = (busy: true, progress: null);
     final info = await Updater.instance.check(reportFailure: !silent);
     if (!mounted) return;
-    setState(() => _checkingUpdate = false);
+    _updateActivity.value = (busy: false, progress: null);
     // check() 内部会通过 results 流推送 update/latest/error 状态，
     // 这里仅处理“手动检查且已是最新”的场景提示。
     if (!silent &&
@@ -278,7 +253,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
       case UpdateStatus.latest:
         break;
       case UpdateStatus.error:
-        if (!_checkingUpdate) {
+        if (!_updateActivity.value.busy) {
           _showMessage('更新失败', result.message);
         }
     }
@@ -322,16 +297,13 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   }
 
   Future<void> _startDownload(UpdateInfo info) async {
-    setState(() {
-      _downloadProgress = 0;
-      _checkingUpdate = true;
-    });
+    _updateActivity.value = (busy: true, progress: 0.0);
     Updater.instance.onDownloadProgress = (p) {
-      if (mounted) setState(() => _downloadProgress = p);
+      if (mounted) _updateActivity.value = (busy: true, progress: p);
     };
     final path = await Updater.instance.download();
     if (!mounted) return;
-    setState(() => _checkingUpdate = false);
+    _updateActivity.value = (busy: false, progress: null);
     if (path == null) {
       _showMessage('下载失败', '安装包下载失败，请稍后重试或前往官网手动下载。');
     }
@@ -439,7 +411,6 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                 spacing: 4,
                 children: [
                   for (final tool in _Tool.values) ...[
-                    if (tool == _Tool.settings) const Spacer(),
                     AppIconButton(
                       icon: _tool == tool
                           ? tool.selectedIcon ?? tool.icon
@@ -449,6 +420,13 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                       iconSize: tool.selectedIcon == null ? null : 24,
                       selected: _tool == tool,
                       onPress: () => _switch(tool),
+                    ),
+                    const Spacer(),
+                    AppIconButton(
+                      icon: TablerIcons.settings,
+                      tooltip: '设置',
+                      selected: _settingsOpen,
+                      onPress: _openSettings,
                     ),
                   ],
                 ],
@@ -520,19 +498,6 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                               _drawingKey.currentState!.showCloudProjects(),
                         ),
                       ),
-                      ExcludeFocus(
-                        excluding: _tool != _Tool.settings,
-                        child: SettingsScreen(
-                          appearance: _appearance,
-                          onAppearanceChanged: _changeAppearance,
-                          account: _accountLabel,
-                          version: kAppVersion,
-                          checkingUpdate: _checkingUpdate,
-                          downloadProgress: _downloadProgress,
-                          onCheckUpdate: () => _checkUpdate(),
-                          onBack: _closeSettings,
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -586,9 +551,6 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                 meta: Platform.isMacOS,
                 control: !Platform.isMacOS,
               ): _openSettings,
-              if (_tool == _Tool.settings)
-                const SingleActivator(LogicalKeyboardKey.escape):
-                    _closeSettings,
             },
             child: child!,
           ),

@@ -219,6 +219,47 @@ class WorkbenchBar extends StatelessWidget {
   }
 }
 
+class WorkbenchExportBar extends StatelessWidget {
+  const WorkbenchExportBar({
+    super.key,
+    required this.title,
+    required this.actions,
+    this.subtitle,
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => WorkbenchBar(
+    bottom: true,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      runSpacing: 8,
+      children: [
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionHeading(title),
+            if (subtitle case final text?)
+              Text(
+                text,
+                style: context.theme.typography.body.xs.copyWith(
+                  color: context.theme.colors.mutedForeground,
+                ),
+              ),
+          ],
+        ),
+        InlineControls(children: actions),
+      ],
+    ),
+  );
+}
+
 class WorkbenchSidebar extends StatelessWidget {
   const WorkbenchSidebar({
     super.key,

@@ -106,6 +106,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   DrawingQuoteInput? _drawing;
   String? _drawingOwner;
   String? _resultOwner;
+  String? _accountOwner;
   String? _notice;
   bool _loading = false;
   bool _working = false;
@@ -127,18 +128,15 @@ class _QuoteScreenState extends State<QuoteScreen> {
   @override
   void initState() {
     super.initState();
+    _accountOwner = _cloud.userId;
     if (widget.active) _scheduleLoad();
   }
 
   @override
   void didUpdateWidget(covariant QuoteScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncAccount();
     if (widget.active && !oldWidget.active) {
-      if (_resultOwner != _cloud.userId && _result != null) {
-        _overrides.clear();
-        _markup.clear();
-        _invalidate();
-      }
       if (_catalog == null) _scheduleLoad();
     }
   }
@@ -468,13 +466,16 @@ class _QuoteScreenState extends State<QuoteScreen> {
   });
 
   Future<void> _account() async {
-    final previous = _cloud.userId;
     await widget.openAccount();
-    if (!mounted || previous == _cloud.userId) return;
-    _edit(() {
-      _overrides.clear();
-      _markup.clear();
-    });
+    if (mounted && _accountOwner != _cloud.userId) setState(_syncAccount);
+  }
+
+  void _syncAccount() {
+    if (_accountOwner == _cloud.userId) return;
+    _accountOwner = _cloud.userId;
+    _overrides.clear();
+    _markup.clear();
+    _invalidate();
   }
 
   Future<void> _equipment(String kind) => _run((revision) async {

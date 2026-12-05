@@ -907,66 +907,44 @@ class DrawingScreenState extends State<DrawingScreen> {
     );
   }
 
-  Widget _buildExportBar() => WorkbenchBar(
-    bottom: true,
-    child: Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 16,
-      runSpacing: 8,
-      children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SectionHeading('导出当前图纸'),
-            Text(
-              '${_viewNames[_view]} · 白色背景 · SVG 矢量图片',
-              style: context.theme.typography.body.xs.copyWith(
-                color: context.theme.colors.mutedForeground,
-              ),
-            ),
-          ],
+  Widget _buildExportBar() => WorkbenchExportBar(
+    title: '导出当前图纸',
+    subtitle: '${_viewNames[_view]} · 白色背景 · SVG 矢量图片',
+    actions: [
+      Semantics(
+        label: '输出宽度',
+        child: SizedBox(
+          width: 120,
+          child: SelectField<String>(
+            value: _pngSize,
+            items: const {
+              '2400': '2400 px',
+              '4800': '4800 px',
+              '8000': '8000 px',
+            },
+            onChanged: (v) => setState(() => _pngSize = v ?? '4800'),
+          ),
         ),
-        InlineControls(
-          children: [
-            Semantics(
-              label: '输出宽度',
-              child: SizedBox(
-                width: 120,
-                child: SelectField<String>(
-                  value: _pngSize,
-                  items: const {
-                    '2400': '2400 px',
-                    '4800': '4800 px',
-                    '8000': '8000 px',
-                  },
-                  onChanged: (v) => setState(() => _pngSize = v ?? '4800'),
-                ),
-              ),
-            ),
-            SideButton(
-              '导出 SVG',
-              icon: TablerIcons.download,
-              inline: true,
-              onPressed: _exporting ? null : () => _export('svg'),
-            ),
-            SideButton(
-              '导出 PNG',
-              icon: TablerIcons.download,
-              inline: true,
-              onPressed: _exporting ? null : () => _export('png'),
-            ),
-            SideButton(
-              '导出 PDF',
-              icon: TablerIcons.download,
-              inline: true,
-              onPressed: _exporting ? null : () => _export('pdf'),
-            ),
-          ],
-        ),
-      ],
-    ),
+      ),
+      SideButton(
+        '导出 SVG',
+        icon: TablerIcons.download,
+        inline: true,
+        onPressed: _exporting ? null : () => _export('svg'),
+      ),
+      SideButton(
+        '导出 PNG',
+        icon: TablerIcons.download,
+        inline: true,
+        onPressed: _exporting ? null : () => _export('png'),
+      ),
+      SideButton(
+        '导出 PDF',
+        icon: TablerIcons.download,
+        inline: true,
+        onPressed: _exporting ? null : () => _export('pdf'),
+      ),
+    ],
   );
 
   Widget _buildStats() {
