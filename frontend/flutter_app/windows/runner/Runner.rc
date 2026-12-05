@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.cadimg" "\0"
-            VALUE "FileDescription", "led_structure_studio" "\0"
+            VALUE "FileDescription", "ScreenFrame" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "led_structure_studio" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.cadimg. All rights reserved." "\0"
             VALUE "OriginalFilename", "led_structure_studio.exe" "\0"
-            VALUE "ProductName", "led_structure_studio" "\0"
+            VALUE "ProductName", "ScreenFrame" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

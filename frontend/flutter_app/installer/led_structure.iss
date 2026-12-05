@@ -1,4 +1,4 @@
-; LED 钢结构绘图工具 Windows 安装包（Inno Setup 6）
+; 屏构（ScreenFrame） Windows 安装包（Inno Setup 6）
 
 #ifndef AppVersion
   #define AppVersion "1.3.1"
@@ -12,8 +12,8 @@
   #define OutputDir "..\..\dist-windows"
 #endif
 
-#define MyAppName "LED钢结构绘图工具"
-#define MyAppNameEn "LED Structure Studio"
+#define MyAppName "屏构"
+#define MyAppNameEn "ScreenFrame"
 #define MyAppExeName "led_structure_studio.exe"
 #define MyAppPublisher "com.cadimg"
 

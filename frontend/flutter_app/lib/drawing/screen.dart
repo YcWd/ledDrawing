@@ -1,4 +1,5 @@
 import 'dart:convert' as convert;
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -453,40 +454,39 @@ class DrawingScreenState extends State<DrawingScreen> {
     }
   }
 
-  List<List<String>> _stats() {
-    final m = _model!;
-    final p = m.params;
-    final stats = <List<String>>[
-      ['模组排列', '${p.cols} 列 × ${p.rows} 行', ''],
-      ['显示区域', '${fmt(m.width)}×${fmt(m.height)}', 'mm'],
-      ['包框外尺寸', '${fmt(m.outerWidth)}×${fmt(m.outerHeight)}', 'mm'],
-      ['竖管 / 横管', '${m.verticalCount} / ${p.htubes}', '根'],
-      ['结构形式', m.embedded ? '内嵌式' : '外框式', ''],
-      ['管材规格', '${fmt(p.tubeW)}×${fmt(p.tubeH)}', 'mm'],
-      ['每跨宽度', fmt(m.bay), 'mm'],
-      [
+  List<(String, String, String)> _stats(DrawModel model) {
+    final p = model.params;
+    return [
+      ('模组排列', '${p.cols} 列 × ${p.rows} 行', ''),
+      ('显示区域', '${fmt(model.width)}×${fmt(model.height)}', 'mm'),
+      ('包框外尺寸', '${fmt(model.outerWidth)}×${fmt(model.outerHeight)}', 'mm'),
+      (
         '整屏分辨率',
-        p.preset == 'custom' ? '自定义尺寸' : m.resolution,
+        p.preset == 'custom' ? '自定义尺寸' : model.resolution,
         p.preset == 'custom' ? '' : 'px',
-      ],
-      ['结构管重量', m.tubeWeight.toStringAsFixed(1), 'kg'],
-      ['包边框重量', m.frameWeight.toStringAsFixed(1), 'kg'],
-      ['结构管总长', m.tubeLength.toStringAsFixed(2), 'm'],
-      ['包边框总长', m.frameLength.toStringAsFixed(2), 'm'],
+      ),
+      ('结构形式', model.embedded ? '内嵌式' : '外框式', ''),
+      ('管材规格', '${fmt(p.tubeW)}×${fmt(p.tubeH)}', 'mm'),
+      ('竖管 / 横管', '${model.verticalCount} / ${p.htubes}', '根'),
+      ('每跨宽度', fmt(model.bay), 'mm'),
+      ('结构管总长', model.tubeLength.toStringAsFixed(2), 'm'),
+      ('结构管重量', model.tubeWeight.toStringAsFixed(1), 'kg'),
+      ('包边框总长', model.frameLength.toStringAsFixed(2), 'm'),
+      ('包边框重量', model.frameWeight.toStringAsFixed(1), 'kg'),
     ];
-    if (_view == 'power') {
-      final power = computePower(m);
-      stats.insertAll(0, [
-        ['电源数量', '${power.groups.length}', '台'],
-        ['横向区域', '${power.regions}', '个'],
-        ['每台实际容量上限', '${power.capacity}', '块'],
-        ['每组横向最多', '${p.powerGroupColumns}', '列'],
-        ['电源额定总功率', '${power.ratedWatts / 1000}', 'kW'],
-        ['模组标称总功耗', '${power.totalWatts}', 'W'],
-        ['输出电压', '${p.voltage}', 'V'],
-      ]);
-    }
-    return stats;
+  }
+
+  List<(String, String, String)> _powerStats(DrawModel model) {
+    final power = computePower(model);
+    return [
+      ('电源数量', '${power.groups.length}', '台'),
+      ('横向区域', '${power.regions}', '个'),
+      ('每台实际容量上限', '${power.capacity}', '块'),
+      ('每组横向最多', '${model.params.powerGroupColumns}', '列'),
+      ('电源额定总功率', '${power.ratedWatts / 1000}', 'kW'),
+      ('模组标称总功耗', '${power.totalWatts}', 'W'),
+      ('输出电压', '${model.params.voltage}', 'V'),
+    ];
   }
 
   Widget _field(
@@ -515,43 +515,20 @@ class DrawingScreenState extends State<DrawingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        FieldLabel(
           '安装方向',
-          style: TextStyle(
-            fontSize: 11,
-            color: context.theme.colors.mutedForeground,
+          WorkbenchChoiceTabs(
+            labels: const ['横装', '竖装'],
+            index: _vertical ? 1 : 0,
+            onChanged: (index) {
+              final vertical = index == 1;
+              if (_vertical == vertical) return;
+              _vertical = vertical;
+              _markDirty();
+            },
           ),
         ),
-        const SizedBox(height: 6),
-        Row(
-          spacing: 16,
-          children: [
-            for (final vertical in [false, true])
-              Expanded(
-                child: FRadio(
-                  label: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      Icon(
-                        vertical
-                            ? TablerIcons.rectangle_vertical
-                            : TablerIcons.rectangle,
-                        size: 14,
-                      ),
-                      Text(vertical ? '竖装' : '横装'),
-                    ],
-                  ),
-                  value: _vertical == vertical,
-                  onChange: (_) {
-                    if (_vertical == vertical) return;
-                    setState(() => _vertical = vertical);
-                    _markDirty();
-                  },
-                ),
-              ),
-          ],
-        ),
+        const SizedBox(height: 12),
         SelectField<String>(
           label: '模组点间距',
           value: _preset,
@@ -700,93 +677,28 @@ class DrawingScreenState extends State<DrawingScreen> {
     );
   }
 
-  Widget _buildToolbar() => WorkbenchBar(
-    toolbar: WorkbenchToolbar.workspace,
-    child: Align(
-      alignment: Alignment.centerRight,
-      child: InlineControls(
-        children: [
-          FButton(
-            mainAxisSize: MainAxisSize.min,
-            variant: .outline,
-            onPress: showCloudProjects,
-            prefix: const Icon(TablerIcons.cloud, size: 17),
-            child: const Text('云项目'),
-          ),
-          FButton(
-            mainAxisSize: MainAxisSize.min,
-            onPress: _generate,
-            prefix: const Icon(TablerIcons.bolt, size: 17),
-            child: const Text('生成图纸'),
-          ),
-          FButton(
-            mainAxisSize: MainAxisSize.min,
-            variant: .outline,
-            onPress: () {
-              setState(() {
-                _fillDefaults();
-                _zoom = 100;
-              });
-              _generate();
-              _toast('已恢复默认参数');
-            },
-
-            prefix: const Icon(TablerIcons.rotate, size: 17),
-            child: const Text('恢复默认参数'),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _buildPreview() {
-    final doc = _doc;
+  Widget _buildToolbar() {
     final colors = context.theme.colors;
     final statusColor = _dirty ? colors.mutedForeground : colors.foreground;
-    return FCard(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return WorkbenchBar(
+      toolbar: WorkbenchToolbar.workspace,
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 8,
           children: [
-            Row(
+            InlineControls(
               children: [
-                const Expanded(child: SectionHeading('图纸预览')),
-                Row(
-                  spacing: 3,
-                  children: [
-                    Icon(
-                      TablerIcons.point_filled,
-                      size: 14,
-                      color: statusColor,
-                    ),
-                    Text(
-                      _dirty ? '参数已修改，待生成' : '已生成',
-                      style: TextStyle(fontSize: 11, color: statusColor),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                InlineControls(
-                  children: [
-                    for (final view in _views)
-                      ChoiceButton(
-                        label: view == 'power' ? '电源连接图' : _viewNames[view]!,
-                        selected: _view == view,
-                        unselectedVariant: .ghost,
-                        onPress: () => _switchView(view),
-                      ),
-                  ],
-                ),
-
+                for (final view in _views)
+                  ChoiceButton(
+                    label: view == 'power' ? '电源连接图' : _viewNames[view]!,
+                    selected: _view == view,
+                    unselectedVariant: .ghost,
+                    onPress: () => _switchView(view),
+                  ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -824,80 +736,53 @@ class DrawingScreenState extends State<DrawingScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Container(
-              constraints: const BoxConstraints(minHeight: 160, maxHeight: 360),
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: context.theme.colors.muted,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: context.theme.colors.border),
-              ),
-              child: doc == null
-                  ? Center(
-                      child: Text(
-                        _error.isEmpty ? '等待生成图纸' : _error,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: _error.isEmpty
-                              ? context.theme.colors.mutedForeground
-                              : context.theme.colors.error,
-                        ),
-                      ),
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final width = constraints.maxWidth * _zoom / 100;
-                        final height = width * doc.height / doc.width;
-                        return SingleChildScrollView(
-                          primary: false,
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: SizedBox(
-                              width: width < constraints.maxWidth
-                                  ? constraints.maxWidth
-                                  : width,
-                              child: Center(
-                                child: SizedBox(
-                                  width: width,
-                                  height: height,
-                                  child: AnimatedSwitcher(
-                                    duration: workbenchMotionDuration(context),
-                                    switchInCurve: workbenchTransitionCurve,
-                                    switchOutCurve: workbenchTransitionCurve,
-                                    child: CustomPaint(
-                                      key: ValueKey(_view),
-                                      painter: DocPainter(doc),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            const SizedBox(height: 8),
-            Row(
+            InlineControls(
               children: [
-                Expanded(
-                  child: Text(
-                    _view == 'power'
-                        ? '绿色：电源　紫色：按实际模组位置计算的支路'
-                        : '模组 / 包边　结构管　尺寸标注',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: context.theme.colors.mutedForeground,
-                    ),
+                Semantics(
+                  liveRegion: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 3,
+                    children: [
+                      Icon(
+                        TablerIcons.point_filled,
+                        size: 14,
+                        color: statusColor,
+                      ),
+                      Text(
+                        _dirty ? '参数已修改，待生成' : '已生成',
+                        style: TextStyle(fontSize: 11, color: statusColor),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  '单位：mm',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: context.theme.colors.mutedForeground,
-                  ),
+                FButton(
+                  mainAxisSize: MainAxisSize.min,
+                  variant: .outline,
+                  onPress: showCloudProjects,
+                  prefix: const Icon(TablerIcons.cloud, size: 17),
+                  child: const Text('云项目'),
+                ),
+                FButton(
+                  mainAxisSize: MainAxisSize.min,
+                  onPress: _generate,
+                  prefix: const Icon(TablerIcons.bolt, size: 17),
+                  child: const Text('生成图纸'),
+                ),
+                FButton(
+                  mainAxisSize: MainAxisSize.min,
+                  variant: .outline,
+                  onPress: () {
+                    setState(() {
+                      _fillDefaults();
+                      _zoom = 100;
+                    });
+                    _generate();
+                    _toast('已恢复默认参数');
+                  },
+
+                  prefix: const Icon(TablerIcons.rotate, size: 17),
+                  child: const Text('恢复默认参数'),
                 ),
               ],
             ),
@@ -907,9 +792,111 @@ class DrawingScreenState extends State<DrawingScreen> {
     );
   }
 
+  Widget _buildPreview({double? viewportHeight}) {
+    final viewport = Semantics(
+      container: true,
+      label: '图纸预览',
+      child: _buildViewport(),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (viewportHeight == null)
+          Expanded(child: viewport)
+        else
+          SizedBox(height: viewportHeight, child: viewport),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _view == 'power'
+                      ? '绿色：电源　紫色：按实际模组位置计算的支路'
+                      : '模组 / 包边　结构管　尺寸标注',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: context.theme.colors.mutedForeground,
+                  ),
+                ),
+              ),
+              Text(
+                '单位：mm',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: context.theme.colors.mutedForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildViewport() {
+    final doc = _doc;
+    return ColoredBox(
+      color: WorkbenchColors.of(context).viewport,
+      child: doc == null
+          ? Center(
+              child: Text(
+                _error.isEmpty ? '等待生成图纸' : _error,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _error.isEmpty
+                      ? context.theme.colors.mutedForeground
+                      : context.theme.colors.error,
+                ),
+              ),
+            )
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                const margin = 16.0;
+                final fitWidth = math.min(
+                  math.max(0.0, constraints.maxWidth - margin * 2),
+                  math.max(0.0, constraints.maxHeight - margin * 2) *
+                      doc.width /
+                      doc.height,
+                );
+                final width = fitWidth * _zoom / 100;
+                final height = width * doc.height / doc.width;
+                return SingleChildScrollView(
+                  primary: false,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: math.max(width + margin * 2, constraints.maxWidth),
+                      height: math.max(
+                        height + margin * 2,
+                        constraints.maxHeight,
+                      ),
+                      child: Center(
+                        child: SizedBox(
+                          width: width,
+                          height: height,
+                          child: AnimatedSwitcher(
+                            duration: workbenchMotionDuration(context),
+                            switchInCurve: workbenchTransitionCurve,
+                            switchOutCurve: workbenchTransitionCurve,
+                            child: CustomPaint(
+                              key: ValueKey(_view),
+                              size: Size(width, height),
+                              painter: DocPainter(doc),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
   Widget _buildExportBar() => WorkbenchExportBar(
     title: '导出当前图纸',
-    subtitle: '${_viewNames[_view]} · 白色背景 · SVG 矢量图片',
     actions: [
       Semantics(
         label: '输出宽度',
@@ -926,152 +913,171 @@ class DrawingScreenState extends State<DrawingScreen> {
           ),
         ),
       ),
-      SideButton(
+      WorkbenchBarButton(
         '导出 SVG',
         icon: TablerIcons.download,
-        inline: true,
         onPressed: _exporting ? null : () => _export('svg'),
       ),
-      SideButton(
+      WorkbenchBarButton(
         '导出 PNG',
         icon: TablerIcons.download,
-        inline: true,
         onPressed: _exporting ? null : () => _export('png'),
       ),
-      SideButton(
+      WorkbenchBarButton(
         '导出 PDF',
         icon: TablerIcons.download,
-        inline: true,
         onPressed: _exporting ? null : () => _export('pdf'),
       ),
     ],
   );
 
-  Widget _buildStats() {
-    final model = _model;
-    return FCard(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SectionHeading('结构数据'),
-            const SizedBox(height: 16),
-            if (model != null)
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final stat in _stats())
-                    SizedBox(
-                      width: 150,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            stat[0],
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: context.theme.colors.mutedForeground,
-                            ),
-                          ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  stat[1],
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.theme.colors.foreground,
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                stat[2],
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: context.theme.colors.mutedForeground,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            const FDivider(),
-            if (model != null)
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '理论总用钢量',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: context.theme.colors.mutedForeground,
-                          ),
-                        ),
-                        Text(
-                          '${model.weight.toStringAsFixed(1)} kg',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: context.theme.colors.primary,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '折合吨位',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: context.theme.colors.mutedForeground,
-                          ),
-                        ),
-                        Text(
-                          '${(model.weight / 1000).toStringAsFixed(3)} t',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: context.theme.colors.primary,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            Text(
-              '按钢材密度 7850kg/m³ 估算，不含焊缝、连接件与下料损耗。',
-              style: TextStyle(
-                fontSize: 10,
-                color: context.theme.colors.mutedForeground,
-              ),
-            ),
-          ],
+  Widget _statCell(
+    String label,
+    String value,
+    String unit, {
+    bool total = false,
+  }) {
+    final colors = context.theme.colors;
+    final typography = context.theme.typography.body;
+    final labelStyle = typography.sm.copyWith(color: colors.mutedForeground);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Text(label, style: labelStyle),
+        Text.rich(
+          TextSpan(
+            text: value,
+            children: [
+              if (unit.isNotEmpty) TextSpan(text: ' $unit', style: labelStyle),
+            ],
+          ),
+          style: (total ? typography.lg : typography.md).copyWith(
+            fontWeight: FontWeight.w600,
+            color: total ? colors.primary : colors.foreground,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
+      ],
+    );
+  }
+
+  Widget _statGrid(
+    List<(String, String, String)> stats, {
+    required bool inspector,
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      final minWidth = inspector ? 116.0 : 168.0;
+      final columnGap = inspector ? 16.0 : 24.0;
+      final columns =
+          ((constraints.maxWidth + columnGap) / (minWidth + columnGap))
+              .floor()
+              .clamp(1, inspector ? 2 : 4);
+      final width =
+          (constraints.maxWidth - columnGap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: columnGap,
+        runSpacing: 20,
+        children: [
+          for (final (label, value, unit) in stats)
+            SizedBox(width: width, child: _statCell(label, value, unit)),
+        ],
+      );
+    },
+  );
+
+  Widget _buildStats({required bool inspector}) {
+    final model = _model;
+    if (model == null) return const SizedBox.shrink();
+    return Semantics(
+      container: true,
+      label: '结构数据',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 20,
+        children: [
+          if (_view == 'power') ...[
+            _statGrid(_powerStats(model), inspector: inspector),
+            const FDivider(),
+          ],
+          _statGrid(_stats(model), inspector: inspector),
+          const FDivider(),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              Wrap(
+                spacing: inspector ? 20 : 48,
+                runSpacing: 16,
+                children: [
+                  _statCell(
+                    '理论总用钢量',
+                    '${model.weight.toStringAsFixed(1)} kg',
+                    '',
+                    total: true,
+                  ),
+                  _statCell(
+                    '折合吨位',
+                    '${(model.weight / 1000).toStringAsFixed(3)} t',
+                    '',
+                    total: true,
+                  ),
+                ],
+              ),
+              Text(
+                '按钢材密度 7850kg/m³ 估算，不含焊缝、连接件与下料损耗。',
+                style: context.theme.typography.body.sm.copyWith(
+                  color: context.theme.colors.mutedForeground,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
+
+  Widget _buildDrawingArea({required bool split}) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (split && constraints.maxWidth >= 620) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _buildPreview()),
+            WorkbenchSidebar(
+              title: '结构数据',
+              showTitle: false,
+              width: (constraints.maxWidth * .31).clamp(280.0, 360.0),
+              trailing: true,
+              padding: const EdgeInsets.all(16),
+              child: _buildStats(inspector: true),
+            ),
+          ],
+        );
+      }
+
+      final viewportHeight = (constraints.maxHeight * .8).clamp(360.0, 760.0);
+      return SingleChildScrollView(
+        primary: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!split)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: PanelCard(title: '输入参数', children: [_buildForm()]),
+              ),
+            _buildPreview(viewportHeight: viewportHeight),
+            const FDivider(),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: _buildStats(inspector: false),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1083,27 +1089,7 @@ class DrawingScreenState extends State<DrawingScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildToolbar(),
-              Expanded(
-                child: SingleChildScrollView(
-                  primary: false,
-                  padding: const EdgeInsets.all(16),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1280),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 16,
-                        children: [
-                          if (!split)
-                            PanelCard(title: '输入参数', children: [_buildForm()]),
-                          _buildPreview(),
-                          _buildStats(),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: _buildDrawingArea(split: split)),
               _buildExportBar(),
             ],
           ),

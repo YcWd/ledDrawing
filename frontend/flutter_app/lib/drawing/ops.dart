@@ -93,13 +93,27 @@ class TextOp extends DrawOp {
 
   @override
   void paint(ui.Canvas canvas, double scale) {
-    final align = anchor == 'start' ? ui.TextAlign.left : anchor == 'end' ? ui.TextAlign.right : ui.TextAlign.center;
-    final builder = ui.ParagraphBuilder(ui.ParagraphStyle(textAlign: align, fontSize: size * scale))
-      ..pushStyle(ui.TextStyle(color: hexColor(color), fontSize: size * scale))
+    final fontSize = size * scale;
+    final builder = ui.ParagraphBuilder(
+      ui.ParagraphStyle(textAlign: ui.TextAlign.left, fontSize: fontSize),
+    )
+      ..pushStyle(ui.TextStyle(color: hexColor(color), fontSize: fontSize))
       ..addText(value);
-    final p = builder.build();
-    p.layout(ui.ParagraphConstraints(width: 4000 * scale));
-    canvas.drawParagraph(p, ui.Offset(x * scale - (align == ui.TextAlign.left ? 0 : align == ui.TextAlign.center ? p.maxIntrinsicWidth / 2 : p.maxIntrinsicWidth), y * scale - size * scale * 0.9));
+    final paragraph = builder.build()
+      ..layout(const ui.ParagraphConstraints(width: double.infinity));
+    // SVG text anchors are relative to the text itself, not the paragraph box.
+    final anchorOffset = switch (anchor) {
+      'middle' => paragraph.longestLine / 2,
+      'end' => paragraph.longestLine,
+      _ => 0.0,
+    };
+    canvas.drawParagraph(
+      paragraph,
+      ui.Offset(
+        x * scale - anchorOffset,
+        y * scale - paragraph.alphabeticBaseline,
+      ),
+    );
   }
 }
 

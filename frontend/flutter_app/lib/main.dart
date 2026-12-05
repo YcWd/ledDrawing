@@ -70,6 +70,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
       );
 
   final _appearance = ValueNotifier(ThemeMode.system);
+  Color? _appearanceAccent;
   late final _toolTransition = AnimationController(
     vsync: this,
     duration: workbenchTransitionDuration,
@@ -164,7 +165,9 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
 
   Future<void> _restoreAppearance() async {
     try {
-      final mode = await _appearancePreferences.read();
+      final settings = await _appearancePreferences.read();
+      _appearanceAccent = settings.accent;
+      final mode = settings.mode;
       if (mounted && !_appearanceChanged) {
         setState(() => _appearance.value = mode);
         unawaited(_setNativeAppearance(mode));
@@ -181,7 +184,10 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
     unawaited(_setNativeAppearance(mode));
     _appearanceWrites = _appearanceWrites.then((_) async {
       try {
-        await _appearancePreferences.write(mode);
+        await _appearancePreferences.write((
+          mode: mode,
+          accent: _appearanceAccent,
+        ));
       } on Exception catch (error) {
         debugPrint('Could not save appearance: $error');
         final context = _navigatorKey.currentContext;
@@ -208,6 +214,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
     try {
       await showAppDialog<void>(
         context: dialogContext,
+        barrierDismissible: false,
         builder: (_) => SettingsScreen(
           appearance: _appearance,
           onAppearanceChanged: _changeAppearance,
@@ -280,7 +287,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
         ),
         actions: [
           FButton(
-            variant: .ghost,
+            variant: .secondary,
             onPress: () => Navigator.of(context).pop(),
             child: Text('暂不更新'),
           ),
@@ -327,7 +334,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
         ),
         actions: [
           FButton(
-            variant: .ghost,
+            variant: .secondary,
             onPress: () => Navigator.of(context).pop(false),
             child: Text('稍后再说'),
           ),
@@ -359,7 +366,6 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
         content: Text(message),
         actions: [
           FButton(
-            variant: .ghost,
             onPress: () => Navigator.of(context).pop(),
             child: Text('知道了'),
           ),
@@ -410,7 +416,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
               child: Column(
                 spacing: 4,
                 children: [
-                  for (final tool in _Tool.values) ...[
+                  for (final tool in _Tool.values)
                     AppIconButton(
                       icon: _tool == tool
                           ? tool.selectedIcon ?? tool.icon
@@ -421,14 +427,13 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                       selected: _tool == tool,
                       onPress: () => _switch(tool),
                     ),
-                    const Spacer(),
-                    AppIconButton(
-                      icon: TablerIcons.settings,
-                      tooltip: '设置',
-                      selected: _settingsOpen,
-                      onPress: _openSettings,
-                    ),
-                  ],
+                  const Spacer(),
+                  AppIconButton(
+                    icon: TablerIcons.settings,
+                    tooltip: '设置',
+                    selected: _settingsOpen,
+                    onPress: _openSettings,
+                  ),
                 ],
               ),
             ),
@@ -442,10 +447,9 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
     final availableWidth = constraints.maxWidth - _toolRailWidth;
     final sidebarWidth = switch (_tool) {
       _Tool.video => WorkbenchSidebar.widthFor(availableWidth),
-      _Tool.drawing when WorkbenchSidebar.canSplit(availableWidth) =>
+      _Tool.drawing || _Tool.quote
+          when WorkbenchSidebar.canSplit(availableWidth) =>
         WorkbenchSidebar.widthFor(availableWidth),
-      _Tool.quote when WorkbenchSidebar.canSplit(availableWidth) =>
-        WorkbenchSidebar.widthFor(availableWidth, wide: true),
       _ => 0.0,
     };
     return TweenAnimationBuilder<double>(
@@ -494,8 +498,6 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                           cloud: _cloud,
                           drawing: () =>
                               _drawingKey.currentState!.quoteDrawing(),
-                          openAccount: () =>
-                              _drawingKey.currentState!.showCloudProjects(),
                         ),
                       ),
                     ],
@@ -522,6 +524,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
     final themeMode = flatWorkspace ? ThemeMode.light : _appearance.value;
     final motionDuration = workbenchMotionDuration(context);
     return MaterialApp(
+      title: '屏构',
       debugShowCheckedModeBanner: false,
       navigatorKey: _navigatorKey,
       theme: flatWorkspace ? _flatMaterialTheme : _lightMaterialTheme,

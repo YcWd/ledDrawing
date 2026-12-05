@@ -28,11 +28,11 @@ EXTERNAL SOURCES:
     :path: Flutter/ephemeral
 
 SPEC CHECKSUMS:
-  ffmpeg_kit_flutter_new_converter_gpl: 47f17faa925604ebf12edbd9254b262253388965
-  file_selector_macos: e92931941479e44b02ac766d1961ca5c6f61b55b
-  flutter_secure_storage_darwin: 79a377dfb00a246ccab2c64fe79d4d78c89e0fbc
+  ffmpeg_kit_flutter_new_converter_gpl: af909fa50453c11671760a68b1144fa74c0d3df7
+  file_selector_macos: 3af0fddc391c32a6a3956a7d3898ca3a86057a4f
+  flutter_secure_storage_darwin: 46e401699982ee74142909676535e0f6a7321e58
   FlutterMacOS: c232990155153907050900a2e175c7773903ba4e
 
 PODFILE CHECKSUM: 1e95c36afbfd1cb6423ceca4de7a8e1b256fb6ac
 
-COCOAPODS: 1.15.2
+COCOAPODS: 1.17.0

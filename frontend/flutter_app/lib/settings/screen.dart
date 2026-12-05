@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
@@ -8,21 +7,9 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/cloud_projects.dart';
-import '../theme.dart';
 import '../widgets/controls.dart';
 
-enum _SettingsPage {
-  appearance('外观', TablerIcons.palette),
-  account('用户中心', TablerIcons.user_circle),
-  about('关于', TablerIcons.info_circle);
-
-  const _SettingsPage(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-}
-
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
     required this.appearance,
@@ -41,11 +28,70 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback onCheckUpdate;
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  Widget build(BuildContext context) => AppDialog(
+    title: const Text('设置'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        ValueListenableBuilder(
+          valueListenable: appearance,
+          builder: (context, mode, _) => PanelCard(
+            title: '颜色模式',
+            children: [
+              InlineControls(
+                children: [
+                  for (final (value, label) in const [
+                    (ThemeMode.system, '跟随系统'),
+                    (ThemeMode.light, '浅色'),
+                    (ThemeMode.dark, '深色'),
+                  ])
+                    FRadio(
+                      label: Text(label),
+                      value: mode == value,
+                      onChange: (_) => onAppearanceChanged(value),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        FButton(
+          variant: .outline,
+          onPress: () => showAppDialog<void>(
+            context: context,
+            builder: (_) => AccountDialog(cloud: cloud),
+          ),
+          child: const Text('用户中心'),
+        ),
+        FButton(
+          variant: .outline,
+          onPress: () => showAppDialog<void>(
+            context: context,
+            builder: (_) => AboutDialog(
+              version: version,
+              updateActivity: updateActivity,
+              onCheckUpdate: onCheckUpdate,
+            ),
+          ),
+          child: const Text('关于屏构'),
+        ),
+      ],
+    ),
+  );
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  _SettingsPage _page = _SettingsPage.appearance;
+class AccountDialog extends StatefulWidget {
+  const AccountDialog({super.key, required this.cloud});
+
+  final CloudProjects cloud;
+
+  @override
+  State<AccountDialog> createState() => _AccountDialogState();
+}
+
+class _AccountDialogState extends State<AccountDialog> {
   final _username = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
@@ -53,18 +99,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? _accountError;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_restoreAccount());
+    });
+  }
+
+  @override
   void dispose() {
     _username.dispose();
     _password.dispose();
     super.dispose();
-  }
-
-  void _select(_SettingsPage page) {
-    if (page == _page) return;
-    setState(() => _page = page);
-    if (page == _SettingsPage.account && !_accountLoaded && !_busy) {
-      unawaited(_restoreAccount());
-    }
   }
 
   Future<void> _restoreAccount() => _runAccount(() async {
@@ -110,7 +156,92 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _openWebsite() async {
+  @override
+  Widget build(BuildContext context) {
+    final username = widget.cloud.username;
+    return PopScope(
+      canPop: !_busy,
+      child: AppDialog(
+        title: const Text('个人中心'),
+        canClose: !_busy,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            if (username != null) ...[
+              FTile(title: const Text('用户名'), details: Text(username)),
+              FButton(
+                variant: .outline,
+                onPress: _busy ? null : () => _runAccount(widget.cloud.signOut),
+                child: const Text('退出登录'),
+              ),
+            ] else ...[
+              AppTextField(
+                controller: _username,
+                enabled: !_busy,
+                label: '用户名',
+              ),
+              AppTextField(
+                controller: _password,
+                enabled: !_busy,
+                obscureText: true,
+                label: '密码',
+                onSubmitted: (_) {
+                  if (!_busy) _authenticate(register: false);
+                },
+              ),
+              InlineControls(
+                children: [
+                  FButton(
+                    variant: .outline,
+                    onPress: _busy ? null : () => _authenticate(register: true),
+                    child: const Text('注册'),
+                  ),
+                  FButton(
+                    onPress: _busy
+                        ? null
+                        : () => _authenticate(register: false),
+                    child: const Text('登录'),
+                  ),
+                  if (!_accountLoaded && _accountError != null)
+                    FButton(
+                      variant: .ghost,
+                      onPress: _busy ? null : _restoreAccount,
+                      child: const Text('重试读取账号'),
+                    ),
+                ],
+              ),
+            ],
+            if (_busy) const FProgress(),
+            if (_accountError case final message?)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  message,
+                  style: TextStyle(color: context.theme.colors.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AboutDialog extends StatelessWidget {
+  const AboutDialog({
+    super.key,
+    required this.version,
+    required this.updateActivity,
+    required this.onCheckUpdate,
+  });
+
+  final String version;
+  final ValueListenable<({bool busy, double? progress})> updateActivity;
+  final VoidCallback onCheckUpdate;
+
+  Future<void> _openWebsite(BuildContext context) async {
     const url = 'https://led.dazit.top/';
     try {
       final result = Platform.isWindows
@@ -123,224 +254,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on ProcessException {
       // The system may have no configured browser.
     }
-    if (mounted) showAppToast(context, '无法打开官网', error: true);
+    if (context.mounted) showAppToast(context, '无法打开官网', error: true);
   }
 
-  Widget _appearancePage() => ValueListenableBuilder(
-    valueListenable: widget.appearance,
-    builder: (context, mode, _) => PanelCard(
-      title: '颜色模式',
+  @override
+  Widget build(BuildContext context) => AppDialog(
+    title: const Text('关于屏构'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
       children: [
-        InlineControls(
-          children: [
-            for (final (value, label) in const [
-              (ThemeMode.system, '跟随系统'),
-              (ThemeMode.light, '浅色'),
-              (ThemeMode.dark, '深色'),
-            ])
-              FRadio(
-                label: Text(label),
-                value: mode == value,
-                onChange: (_) => widget.onAppearanceChanged(value),
+        FTile(title: const Text('当前版本'), details: Text('v${version}')),
+        ValueListenableBuilder(
+          valueListenable: updateActivity,
+          builder: (context, activity, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              InlineControls(
+                children: [
+                  FButton(
+                    variant: .outline,
+                    onPress: activity.busy ? null : onCheckUpdate,
+                    child: Text(
+                      activity.busy
+                          ? (activity.progress == null ? '正在检查更新' : '正在下载')
+                          : '检查更新',
+                    ),
+                  ),
+                  FButton(
+                    variant: .ghost,
+                    onPress: () => _openWebsite(context),
+                    suffix: const Icon(TablerIcons.external_link, size: 16),
+                    child: const Text('前往官网'),
+                  ),
+                ],
               ),
-          ],
+              if (activity.progress case final progress?)
+                FDeterminateProgress(value: progress),
+            ],
+          ),
         ),
       ],
     ),
   );
-
-  Widget _accountPage() {
-    final username = widget.cloud.username;
-    return PanelCard(
-      title: '账号',
-      children: [
-        if (username != null) ...[
-          FTile(title: const Text('用户名'), details: Text(username)),
-          FButton(
-            variant: .outline,
-            onPress: _busy ? null : () => _runAccount(widget.cloud.signOut),
-            child: const Text('退出登录'),
-          ),
-        ] else ...[
-          AppTextField(controller: _username, enabled: !_busy, label: '用户名'),
-          AppTextField(
-            controller: _password,
-            enabled: !_busy,
-            obscureText: true,
-            label: '密码',
-            onSubmitted: (_) {
-              if (!_busy) _authenticate(register: false);
-            },
-          ),
-          InlineControls(
-            children: [
-              FButton(
-                variant: .outline,
-                onPress: _busy ? null : () => _authenticate(register: true),
-                child: const Text('注册'),
-              ),
-              FButton(
-                onPress: _busy ? null : () => _authenticate(register: false),
-                child: const Text('登录'),
-              ),
-              if (!_accountLoaded && _accountError != null)
-                FButton(
-                  variant: .ghost,
-                  onPress: _busy ? null : _restoreAccount,
-                  child: const Text('重试读取账号'),
-                ),
-            ],
-          ),
-        ],
-        if (_busy) const FProgress(),
-        if (_accountError case final message?)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              message,
-              style: TextStyle(color: context.theme.colors.error),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _aboutPage() => PanelCard(
-    title: 'LED 钢结构绘图工具',
-    children: [
-      FTile(title: const Text('当前版本'), details: Text('v${widget.version}')),
-      ValueListenableBuilder(
-        valueListenable: widget.updateActivity,
-        builder: (context, activity, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: [
-            InlineControls(
-              children: [
-                FButton(
-                  variant: .outline,
-                  onPress: activity.busy ? null : widget.onCheckUpdate,
-                  child: Text(
-                    activity.busy
-                        ? (activity.progress == null ? '正在检查更新' : '正在下载')
-                        : '检查更新',
-                  ),
-                ),
-                FButton(
-                  variant: .ghost,
-                  onPress: _openWebsite,
-                  suffix: const Icon(TablerIcons.external_link, size: 16),
-                  child: const Text('前往官网'),
-                ),
-              ],
-            ),
-            if (activity.progress case final progress?)
-              FDeterminateProgress(value: progress),
-          ],
-        ),
-      ),
-    ],
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final viewport = MediaQuery.sizeOf(context);
-    final colors = context.theme.colors;
-    final compact = viewport.width < 540;
-    return PopScope(
-      canPop: !_busy,
-      child: FDialog(
-        animation: ModalRoute.of(context)?.animation,
-        clipBehavior: Clip.antiAlias,
-        semanticsLabel: '设置',
-        constraints: const BoxConstraints(maxWidth: 800),
-        builder: (context, _) => SizedBox(
-          width: 760,
-          height: (viewport.height - 64).clamp(200.0, 520.0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: compact ? 112 : 168,
-                child: ColoredBox(
-                  color: WorkbenchColors.of(context).viewport,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      spacing: 6,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(8, 8, 8, 14),
-                          child: SectionHeading('设置'),
-                        ),
-                        for (final page in _SettingsPage.values)
-                          FButton.raw(
-                            variant: page == _page ? .secondary : .ghost,
-                            selected: page == _page,
-                            onPress: () => _select(page),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 10,
-                              ),
-                              child: Row(
-                                spacing: 8,
-                                children: [
-                                  Icon(page.icon, size: 18),
-                                  Expanded(child: Text(page.label)),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              VerticalDivider(width: 1, color: colors.border),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
-                      child: Row(
-                        children: [
-                          Expanded(child: SectionHeading(_page.label)),
-                          AppIconButton(
-                            icon: TablerIcons.x,
-                            tooltip: '关闭设置',
-                            onPress: _busy
-                                ? null
-                                : () => Navigator.of(context).pop(),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        key: ValueKey(_page),
-                        padding: EdgeInsets.fromLTRB(
-                          math.min(18, viewport.width * .04),
-                          8,
-                          18,
-                          18,
-                        ),
-                        child: switch (_page) {
-                          _SettingsPage.appearance => _appearancePage(),
-                          _SettingsPage.account => _accountPage(),
-                          _SettingsPage.about => _aboutPage(),
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -3,6 +3,7 @@ import { choosePrice, modes, units } from './model.js';
 
 const scale = 1000000n;
 const areaScale = scale ** 3n;
+const catalogPixelsPerPort = 655000;
 const divRound = (value, divisor) => (value * 2n + divisor) / (2n * divisor);
 const ceil = (value, divisor) => (value + divisor - 1n) / divisor;
 const issue = (code, field) => ({ code, field, severity: 'warning' });
@@ -139,28 +140,61 @@ function controlPlan(screen, receiver, processor) {
   return best;
 }
 
-function estimatedControl(screen, receivers, processors, compare) {
-  const pixelsPerPort = 655000;
-  const { moduleWidthPx, moduleHeightPx } = screen;
-  let best;
-  for (const { variant: receiver, price: receiverPrice } of receivers) {
-    const { moduleCols, moduleRows } = receiver.spec;
-    const bounds = { spec: {
-      maxWidthPx: moduleCols * Math.max(1, Math.floor(128 / moduleWidthPx)) * moduleWidthPx,
-      maxHeightPx: Math.min(moduleRows, Math.max(1, Math.floor(1350 / moduleHeightPx))) * moduleHeightPx,
-      maxPixels: pixelsPerPort,
-    } };
-    for (const { variant: processor, price: processorPrice } of processors) {
-      const plan = controlPlan(screen, bounds, { spec: {
-        ...processor.spec, pixelsPerPort, maxWidthPx: screen.widthPx, maxHeightPx: screen.heightPx,
-      } });
-      if (!plan) continue;
-      const cost = receiverPrice == null || processorPrice == null ? Infinity : receiverPrice * plan.receiverCount + processorPrice;
-      const candidate = { receiver, processor, plan, cost, estimated: true };
-      if (!best || compare(candidate, best) < 0) best = candidate;
-    }
+function catalogReceiverGrid(screen, spec) {
+  const { cols, rows, moduleWidthPx: w, moduleHeightPx: h } = screen;
+  const width = (spec.moduleCols ?? 1) * Math.max(1, Math.floor(128 / w));
+  const height = Math.min(spec.moduleRows ?? 12, Math.max(1, Math.floor(1350 / h)));
+  const columns = Math.ceil(cols / width);
+  let cardRows = Math.ceil(rows / height);
+  while (cardRows < rows && Math.ceil(rows / cardRows) * Math.ceil(cols / columns) * w * h > catalogPixelsPerPort) {
+    cardRows++;
   }
-  return best;
+  return { columns, rows: cardRows, count: columns * cardRows, unused: columns * cardRows * width * height - cols * rows };
+}
+
+function catalogControlPlan(screen, grid) {
+  const { cols, rows, moduleWidthPx: w, moduleHeightPx: h } = screen;
+  const size = (total, count, index) => Math.floor(total / count) + Number(index >= count - total % count);
+  const partitions = [], ports = [];
+  let previous;
+  for (let y = 0, row = 0; y < grid.rows; y++) {
+    const partRows = size(rows, grid.rows, y);
+    for (let x = 0, col = 0; x < grid.columns; x++) {
+      const partCols = size(cols, grid.columns, x);
+      const pixels = partRows * partCols * w * h;
+      const adjacent = x > 0 || grid.columns === 1;
+      if (!previous || !adjacent || previous.pixels + pixels > catalogPixelsPerPort) {
+        previous = { port: ports.length + 1, pixels: 0, receivers: [] };
+        ports.push(previous);
+      }
+      partitions.push({ row, col, rows: partRows, cols: partCols, pixels });
+      previous.pixels += pixels;
+      previous.receivers.push(partitions.length);
+      col += partCols;
+    }
+    row += partRows;
+  }
+  return { receiverCount: partitions.length, partitions, ports };
+}
+
+function selectCatalogControl(screen, receivers, processors, connector, mode) {
+  const matches = receivers.filter(row => !connector || !row.spec.connector ||
+    row.spec.connector.toUpperCase().split(/[,/]/).some(value => value.trim() === connector.trim().toUpperCase()));
+  const cards = (matches.length ? matches : receivers).map(receiver => ({
+    receiver, grid: catalogReceiverGrid(screen, receiver.spec),
+  }));
+  cards.sort((a, b) => a.grid.rows - b.grid.rows || b.grid.count - a.grid.count || a.grid.unused - b.grid.unused);
+  const { receiver, grid } = cards[0] ?? { grid: catalogReceiverGrid(screen, {}) };
+  const plan = catalogControlPlan(screen, grid);
+  const inMode = processors.filter(row => row.spec.controlModes?.includes(mode));
+  const candidates = inMode.length ? inMode : processors;
+  const withPorts = candidates.filter(row => row.spec.ports);
+  const byCapacity = candidates.filter(row => row.spec.maxPixels).sort((a, b) => a.spec.maxPixels - b.spec.maxPixels);
+  const overflow = plan.ports.some(port => port.pixels > catalogPixelsPerPort);
+  const processor = overflow ? undefined : withPorts.length
+    ? withPorts.filter(row => row.spec.ports >= plan.ports.length).sort((a, b) => a.spec.ports - b.spec.ports)[0]
+    : byCapacity.find(row => row.spec.maxPixels >= screen.totalPixels) ?? byCapacity.at(-1);
+  return { receiver, processor, plan, catalog: true };
 }
 
 function qty(value) {
@@ -261,8 +295,11 @@ export function calculateQuote(doc, body, role, versions, at = new Date().toISOS
   if (spares) add('spares', 'screen', module, Math.ceil(screen.modules * spares / 10000));
   const cabinet = selection('cabinet') ? byKind(selection('cabinet'), 'cabinet') : null;
   const suppliedCabinet = cabinet && !own('cabinet');
-  if (suppliedCabinet && !linked(module.sku, cabinet.sku, 'module_cabinet')) {
-    issues.push(issue(estimates && cabinet.referenceOnly ? 'ESTIMATED_EQUIPMENT' : 'NO_COMPATIBLE_DEVICE', 'cabinet'));
+  const factoryCabinet = estimates &&
+    Math.abs(Number(module.spec.widthMm) - 600) < 0.01 &&
+    Math.abs(Number(module.spec.heightMm) - 337.5) < 0.01;
+  if (suppliedCabinet && !(estimates && cabinet.referenceOnly) && !linked(module.sku, cabinet.sku, 'module_cabinet')) {
+    issues.push(issue('NO_COMPATIBLE_DEVICE', 'cabinet'));
   }
 
   const drawing = body.drawingPower == null ? null : record(body.drawingPower, 'INVALID_POWER_CONFIG');
@@ -275,8 +312,25 @@ export function calculateQuote(doc, body, role, versions, at = new Date().toISOS
       a.sortOrder - b.sortOrder || a.sku.localeCompare(b.sku, 'en'));
   const power = chosen.power ? byKind(chosen.power, 'power') : own('power') ? null :
     compatiblePower[0] ?? null;
-  if (suppliedCabinet && cabinet.spec.integratedPower) {
+  if (factoryCabinet || (suppliedCabinet && cabinet.spec.integratedPower)) {
     equipment.power = { status: 'included', quantity: 0 };
+  } else if (estimates) {
+    const defaultPower = variants.get(defaults.power);
+    const brand = body.powerBrandId || items.get(defaultPower?.itemId)?.brandId;
+    const catalogPower = own('power') ? null : chosen.power ? power :
+      defaultPower && brandMatches(defaultPower, brand) ? defaultPower : [...variants.values()]
+        .filter(row => items.get(row.itemId).kind === 'power' && brandMatches(row, brand))
+        .sort((a, b) => (priceFen(doc, a.sku, 'guest', at) ?? Infinity) -
+          (priceFen(doc, b.sku, 'guest', at) ?? Infinity) || a.sortOrder - b.sortOrder)[0];
+    const capacity = integer(drawing?.modulesPerSupply ?? body.loadTier ?? doc.rules.loadTier, 1, 32, 'INVALID_POWER_CONFIG');
+    const quantity = own('power') ? 0 : Math.ceil(screen.modules / capacity);
+    const ratedWatts = catalogPower?.spec.watts
+      ? asDecimal(decimal(catalogPower.spec.watts, 'INVALID_POWER_CONFIG') * BigInt(quantity)) : null;
+    equipment.power = { status: own('power') ? 'own' : catalogPower ? 'selected' : 'unavailable',
+      sku: catalogPower?.sku ?? null, quantity, capacity, ratedWatts };
+    if (catalogPower) add('power', 'equipment', catalogPower, quantity);
+    else if (!own('power')) lines.push({ lineKey: 'power', group: 'equipment', sku: null,
+      name: '开关电源', specification: '', unit: '台', quantity: String(quantity), baseFen: null });
   } else if ((drawing && !power?.referenceOnly) || (power && !power.referenceOnly && module.spec.watts)) {
     const config = {
       supplyWatts: drawing?.supplyWatts ?? power?.spec.watts,
@@ -301,20 +355,14 @@ export function calculateQuote(doc, body, role, versions, at = new Date().toISOS
     equipment.power = { status: own('power') ? 'own' : plan && power ? 'selected' : 'unavailable', sku: power?.sku ?? null, ...plan };
     if (power && !own('power')) add('power', 'equipment', power, plan?.quantity ?? null);
   } else {
-    equipment.power = { status: own('power') ? 'own' : 'unavailable', quantity: estimates && own('power') ? 0 : null };
+    equipment.power = { status: own('power') ? 'own' : 'unavailable', quantity: null };
     if (!own('power')) {
       const reference = power ?? [...variants.values()].find(variant => variant.referenceOnly &&
         items.get(variant.itemId).kind === 'power' && brandMatches(variant, body.powerBrandId) &&
         (body.powerBrandId || variant.sku === defaults.power));
       if (reference) {
-        const data = estimates && reference.referenceOnly;
-        const capacity = data ? integer(drawing?.modulesPerSupply ?? body.loadTier ?? doc.rules.loadTier, 1, 32, 'INVALID_POWER_CONFIG') : null;
-        const quantity = capacity === null ? null : Math.ceil(screen.modules / capacity);
-        const ratedWatts = quantity !== null && reference.spec.watts ?
-          asDecimal(decimal(reference.spec.watts, 'INVALID_POWER_CONFIG') * BigInt(quantity)) : null;
-        equipment.power = { status: data ? 'estimated' : 'needs_review', quantity, capacity, ratedWatts, sku: reference.sku };
-        if (data) issues.push(issue('ESTIMATED_EQUIPMENT', 'power'));
-        add('power', 'equipment', reference, quantity);
+        equipment.power = { status: 'needs_review', quantity: null, sku: reference.sku };
+        add('power', 'equipment', reference, null);
       } else {
         issues.push(issue('NO_COMPATIBLE_DEVICE', 'power'));
       }
@@ -339,7 +387,7 @@ export function calculateQuote(doc, body, role, versions, at = new Date().toISOS
     a.receiver.sku.localeCompare(b.receiver.sku, 'en') || a.processor.sku.localeCompare(b.processor.sku, 'en');
   let control;
   let pairedControl = false;
-  for (const link of doc.compatibility) {
+  for (const link of estimates ? [] : doc.compatibility) {
     if (link.relation !== 'receiver_processor') continue;
     const receiver = receiverIndex.get(link.fromSku), processor = processorIndex.get(link.toSku);
     if (!receiver || !processor) continue;
@@ -351,27 +399,30 @@ export function calculateQuote(doc, body, role, versions, at = new Date().toISOS
     const candidate = { receiver, processor, plan, cost: r === null || p === null ? Infinity : r * plan.receiverCount + p };
     if (!control || compare(candidate, control) < 0) control = candidate;
   }
-  if (!control && estimates) {
+  if (estimates) {
     const controlBrand = body.controlBrandId || items.get(variants.get(defaults.receiver)?.itemId)?.brandId;
-    const candidates = kind => [...variants.values()].filter(variant => variant.referenceOnly &&
+    const candidates = kind => [...variants.values()].filter(variant =>
       items.get(variant.itemId).kind === kind && brandMatches(variant, controlBrand) &&
-      (!chosen[kind] || variant.sku === chosen[kind]));
-    const cards = candidates('receiver').filter(row => row.spec.moduleCols && row.spec.moduleRows);
-    const matchingCards = cards.filter(row => !module.spec.connector || row.spec.connector === module.spec.connector);
-    const processors = candidates('processor').filter(row => row.spec.ports && row.spec.maxPixels &&
-      row.spec.controlModes?.some(value => value === mode || value === 'dual'));
-    const withPrices = rows => rows.map(variant => ({ variant, price: visible ? priceFen(doc, variant.sku, priceRole, at) : null }));
-    control = estimatedControl(screen, withPrices(matchingCards), withPrices(processors), compare);
+      (!chosen[kind] || variant.sku === chosen[kind]))
+      .sort((a, b) => items.get(a.itemId).sortOrder - items.get(b.itemId).sortOrder || a.sortOrder - b.sortOrder);
+    control = selectCatalogControl(screen, candidates('receiver'), candidates('processor'), module.spec.connector, mode);
   }
-  const includedReceiver = Boolean(suppliedCabinet && cabinet.spec.integratedReceiver);
+  const includedReceiver = factoryCabinet || Boolean(suppliedCabinet && cabinet.spec.integratedReceiver);
   if (control) {
-    if (control.estimated) issues.push(issue('ESTIMATED_EQUIPMENT', 'control'));
-    equipment.control = { ...control.plan, receiverSku: control.receiver.sku, processorSku: control.processor.sku,
-      receiverStatus: includedReceiver ? 'included' : own('receiver') ? 'own' : 'selected',
-      processorStatus: own('processor') ? 'own' : 'selected',
-      reason: control.estimated ? 'CATALOG_ESTIMATE' : 'COMPATIBILITY_AND_PIXEL_CAPACITY' };
-    if (!includedReceiver && !own('receiver')) add('receiver', 'equipment', control.receiver, control.plan.receiverCount);
-    if (!own('processor')) add('processor', 'equipment', control.processor, 1);
+    equipment.control = { ...control.plan, receiverSku: control.receiver?.sku ?? null, processorSku: control.processor?.sku ?? null,
+      receiverStatus: includedReceiver ? 'included' : own('receiver') ? 'own' : control.receiver ? 'selected' : 'unavailable',
+      processorStatus: own('processor') ? 'own' : control.processor ? 'selected' : 'unavailable',
+      reason: control.catalog ? 'CATALOG_ESTIMATE' : 'COMPATIBILITY_AND_PIXEL_CAPACITY' };
+    if (!includedReceiver && !own('receiver')) {
+      if (control.receiver) add('receiver', 'equipment', control.receiver, control.plan.receiverCount);
+      else lines.push({ lineKey: 'receiver', group: 'equipment', sku: null, name: '接收卡',
+        specification: '', unit: '张', quantity: String(control.plan.receiverCount), baseFen: null });
+    }
+    if (!own('processor')) {
+      if (control.processor) add('processor', 'equipment', control.processor, 1);
+      else lines.push({ lineKey: 'processor', group: 'equipment', sku: null, name: '视频处理器',
+        specification: '商品未入库，请联系客服', unit: '台', quantity: '1', baseFen: null });
+    }
   } else {
     equipment.control = { receiverStatus: includedReceiver ? 'included' : own('receiver') ? 'own' : 'unavailable',
       processorStatus: own('processor') ? 'own' : 'unavailable' };
@@ -407,7 +458,7 @@ export function calculateQuote(doc, body, role, versions, at = new Date().toISOS
   if (Object.entries(accessories).some(([kind, enabled]) =>
     !doc.rules.accessories.some(rule => rule.kind === kind) || typeof enabled !== 'boolean')) reject('INVALID_ACCESSORIES');
   for (const accessory of doc.rules.accessories) {
-    if (!(accessories[accessory.kind] ?? accessory.enabled)) continue;
+    if (factoryCabinet || !(accessories[accessory.kind] ?? accessory.enabled)) continue;
     const quantity = {
       magnet: screen.modules, ribbon: screen.modules,
       network: control?.plan.receiverCount, power5v: control?.plan.receiverCount,
@@ -437,7 +488,7 @@ export function calculateQuote(doc, body, role, versions, at = new Date().toISOS
 
   const markupBps = integer(body.markupBps ?? doc.rules.markupBps, 0, 10000, 'INVALID_MARKUP');
   const taxBps = integer(body.taxBps ?? doc.rules.taxBps, 0, 2500, 'INVALID_TAX');
-  const technicalReview = issues.some(entry => entry.code !== 'ESTIMATED_EQUIPMENT');
+  const technicalReview = issues.length > 0;
   const money = calculateAmounts(lines, { areaM2: screen.areaM2, markupBps, taxBps, visible,
     overrides: record(body.overrides ?? {}, 'INVALID_OVERRIDE') });
   if (money.missing) {

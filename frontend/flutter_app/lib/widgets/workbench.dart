@@ -224,40 +224,157 @@ class WorkbenchExportBar extends StatelessWidget {
     super.key,
     required this.title,
     required this.actions,
-    this.subtitle,
+    this.controls,
   });
 
   final String title;
-  final String? subtitle;
+  final Widget? controls;
   final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => WorkbenchBar(
-    bottom: true,
-    child: Wrap(
+  Widget build(BuildContext context) {
+    final actionRow = Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 16,
       runSpacing: 8,
       children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionHeading(title),
-            if (subtitle case final text?)
-              Text(
-                text,
-                style: context.theme.typography.body.xs.copyWith(
-                  color: context.theme.colors.mutedForeground,
-                ),
-              ),
-          ],
-        ),
+        SectionHeading(title),
         InlineControls(children: actions),
       ],
-    ),
-  );
+    );
+    return WorkbenchBar(
+      bottom: true,
+      child: switch (controls) {
+        final fields? => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [fields, actionRow],
+        ),
+        null => actionRow,
+      },
+    );
+  }
+}
+
+class WorkbenchChoiceTabs extends StatelessWidget {
+  const WorkbenchChoiceTabs({
+    super.key,
+    required this.labels,
+    required this.index,
+    required this.onChanged,
+  });
+
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: theme.style.borderRadius.md,
+    );
+    return ExcludeFocus(
+      excluding: onChanged == null,
+      child: IgnorePointer(
+        ignoring: onChanged == null,
+        child: TabBarTheme(
+          data: TabBarTheme.of(context).copyWith(
+            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+          ),
+          child: FTabs(
+            control: .lifted(
+              index: index,
+              onChange: (value) => onChanged?.call(value),
+            ),
+            style: .delta(
+              spacing: 0,
+              decoration: .shapeDelta(color: colors.card, shape: shape),
+              indicatorDecoration: .shapeDelta(
+                color: colors.primary,
+                shape: shape,
+              ),
+              labelTextStyle: .delta([
+                .base(.delta(color: colors.foreground)),
+                .exact({
+                  .selected,
+                }, .delta(color: colors.primaryForeground, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+            children: [
+              for (final label in labels)
+                FTabEntry(label: Text(label), child: const SizedBox.shrink()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class WorkbenchBarButton extends StatelessWidget {
+  const WorkbenchBarButton(
+    this.label, {
+    super.key,
+    required this.icon,
+    required this.onPressed,
+    this.disabledReason,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String? disabledReason;
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = disabledReason;
+    if (onPressed != null || reason == null) return _button(context);
+    final tooltip = GlobalKey<TooltipState>();
+    return Tooltip(
+      key: tooltip,
+      message: reason,
+      excludeFromSemantics: true,
+      triggerMode: TooltipTriggerMode.manual,
+      child: _button(
+        context,
+        onDisabledPress: () => tooltip.currentState?.ensureTooltipVisible(),
+      ),
+    );
+  }
+
+  Widget _button(BuildContext context, {VoidCallback? onDisabledPress}) {
+    final colors = context.theme.colors;
+    final fill = WorkbenchColors.solidControlFill(context);
+    final foreground = onPressed == null
+        ? const Color(0xFFD2D6E0)
+        : Colors.white;
+    return FButton(
+      mainAxisSize: MainAxisSize.min,
+      onPress: onPressed,
+      onDisabledPress: onDisabledPress,
+      semanticsTooltip: onPressed == null ? disabledReason : null,
+      style: .delta(
+        decoration: .delta([
+          .base(.shapeDelta(color: fill)),
+          .exact({
+            .hovered,
+          }, .shapeDelta(color: Color.lerp(fill, Colors.white, .13))),
+          .exact({
+            .pressed,
+          }, .shapeDelta(color: Color.lerp(fill, Colors.black, .22))),
+          .exact({
+            .disabled,
+          }, .shapeDelta(color: Color.lerp(fill, colors.card, .32))),
+        ]),
+      ),
+      prefix: Icon(icon, size: 14, color: foreground),
+      child: Flexible(child: Text(label, style: TextStyle(color: foreground))),
+    );
+  }
 }
 
 class WorkbenchSidebar extends StatelessWidget {
@@ -267,6 +384,7 @@ class WorkbenchSidebar extends StatelessWidget {
     required this.width,
     required this.child,
     this.trailing = false,
+    this.showTitle = true,
     this.padding = const EdgeInsets.all(12),
   });
 
@@ -274,6 +392,7 @@ class WorkbenchSidebar extends StatelessWidget {
   final double width;
   final Widget child;
   final bool trailing;
+  final bool showTitle;
   final EdgeInsetsGeometry padding;
 
   static bool canSplit(double width) => width >= 680;
@@ -285,7 +404,9 @@ class WorkbenchSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final chrome = WorkbenchChrome.maybeOf(context);
     final colors = context.theme.colors;
-    final background = WorkbenchColors.of(context).shell;
+    final background = trailing
+        ? colors.card
+        : WorkbenchColors.of(context).shell;
     final content = SizedBox(
       width: width,
       child: DecoratedBox(
@@ -298,31 +419,32 @@ class WorkbenchSidebar extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (trailing)
-              WorkbenchBar(
-                background: background,
-                toolbar: WorkbenchToolbar.inspector,
-                child: SectionHeading(title),
-              )
-            else
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  chrome == null ? 8 : WorkbenchTitleBar.height + 8,
-                  16,
-                  4,
-                ),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: context.theme.typography.body.lg.copyWith(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
+            if (showTitle)
+              if (trailing)
+                WorkbenchBar(
+                  background: background,
+                  toolbar: WorkbenchToolbar.inspector,
+                  child: SectionHeading(title),
+                )
+              else
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    chrome == null ? 8 : WorkbenchTitleBar.height + 8,
+                    16,
+                    4,
+                  ),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: context.theme.typography.body.lg.copyWith(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
-              ),
             Expanded(
               child: SingleChildScrollView(
                 primary: false,

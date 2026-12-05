@@ -33,15 +33,25 @@ void _brightness(ui.Canvas canvas, ui.Rect rect, double value) {
   }
 }
 
-void _label(ui.Canvas canvas, String text, double x, double y, double size, ui.Color color) {
-  final builder = ui.ParagraphBuilder(ui.ParagraphStyle(
-    fontFamily: 'Microsoft YaHei',
-    fontSize: size,
-    textAlign: ui.TextAlign.center,
-  ))..pushStyle(ui.TextStyle(color: color, fontSize: size, fontFamily: 'Microsoft YaHei'))
+void _label(
+  ui.Canvas canvas,
+  String text,
+  double x,
+  double y,
+  double size,
+  ui.Color color,
+) {
+  final builder = ui.ParagraphBuilder(
+    ui.ParagraphStyle(textAlign: ui.TextAlign.left),
+  )
+    ..pushStyle(ui.TextStyle(color: color, fontSize: size, fontFamily: 'NotoSansSC'))
     ..addText(text);
-  final p = builder.build()..layout(ui.ParagraphConstraints(width: 4000));
-  canvas.drawParagraph(p, ui.Offset(x - p.maxIntrinsicWidth / 2, y - size));
+  final paragraph = builder.build()
+    ..layout(const ui.ParagraphConstraints(width: double.infinity));
+  canvas.drawParagraph(
+    paragraph,
+    ui.Offset(x - paragraph.longestLine / 2, y - paragraph.height),
+  );
 }
 
 ui.Picture _contentPicture(ScreenConfig s, Map<int, MediaResource> resources, double time) {
@@ -138,7 +148,6 @@ void drawAnnotation(ui.Canvas canvas, ui.Offset a, ui.Offset b, String label, ui
     canvas.drawPath(path, ui.Paint()..color = color..style = ui.PaintingStyle.fill);
   }
   final x = (a.dx + b.dx) / 2, y = (a.dy + b.dy) / 2 - 12;
-  _label(canvas, label, x, y, size, const ui.Color(0xFF101624));
   _label(canvas, label, x, y, size, color);
   canvas.restore();
 }

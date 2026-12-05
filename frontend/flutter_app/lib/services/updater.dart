@@ -203,7 +203,7 @@ class Updater {
     return null;
   }
 
-  /// 获取 DMG 挂载后的卷路径（形如 /Volumes/LED钢结构绘图工具）。
+  /// 获取 DMG 挂载后的卷路径（形如 /Volumes/ScreenFrame）。
   Future<String?> _mountedVolumePath(String dmgPath) async {
     // hdiutil info -plist 返回已挂载卷信息，反查源 DMG 对应的挂载点。
     final result = await Process.run('hdiutil', ['info', '-plist']);

@@ -166,7 +166,7 @@ class _ProjectDialogState extends State<ProjectDialog> {
         content: const Text('当前绘图参数将被替换，未保存的改动会丢失。'),
         actions: [
           FButton(
-            variant: .ghost,
+            variant: .secondary,
             onPress: () => Navigator.pop(context, false),
             child: const Text('取消'),
           ),
@@ -195,6 +195,7 @@ class _ProjectDialogState extends State<ProjectDialog> {
     return PopScope(
       canPop: !_busy,
       child: AppDialog(
+        canClose: !_busy,
         title: Text(signedIn ? '云项目 · ${_cloud.username}' : '云项目'),
         content: SizedBox(
           width: 420,
@@ -319,7 +320,6 @@ class _ProjectDialogState extends State<ProjectDialog> {
             ),
           ],
           FButton(
-            variant: .ghost,
             onPress: _busy ? null : () => Navigator.pop(context),
             child: const Text('关闭'),
           ),

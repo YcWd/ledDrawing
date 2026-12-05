@@ -58,9 +58,6 @@ export function quoteWorkbook(snapshot) {
     ['含税合计 (分)', result.summary.totalFen],
     ['含税均价 (分/㎡)', result.summary.averageFenPerM2],
   ];
-  if (result.issues?.some(issue => issue.code === 'ESTIMATED_EQUIPMENT')) {
-    rows.push(['电源或控制设备按目录参数估算，施工前请核对实际配置。']);
-  }
   const sheet = rows.map((row, i) => '<row r="' + (i + 1) + '">' + row.map((value, j) => {
     const ref = String.fromCharCode(65 + j) + (i + 1);
     return typeof value === 'number' ? `<c r="${ref}"><v>${value}</v></c>` :

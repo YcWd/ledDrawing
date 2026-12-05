@@ -40,7 +40,6 @@ class _EffectScreenState extends State<EffectScreen>
   final Map<int, MediaResource> _resources = {};
   final Map<String, TextEditingController> _c = {};
   int _selected = 1, _nextId = 2, _nextResource = 1, _loading = 0;
-  bool _showAnnotations = false;
   bool _playing = true,
       _mesh = false,
       _guides = true,
@@ -323,8 +322,8 @@ class _EffectScreenState extends State<EffectScreen>
     });
   }
 
-  void _moveLayer(int delta) {
-    final index = _scene.screens.indexWhere((s) => s.id == _selected);
+  void _moveLayer(int screenId, int delta) {
+    final index = _scene.screens.indexWhere((s) => s.id == screenId);
     final to = index + delta;
     if (index < 0 || to < 0 || to >= _scene.screens.length) return;
     _checkpoint();
@@ -1012,48 +1011,72 @@ class _EffectScreenState extends State<EffectScreen>
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 4,
     children: [
-      for (final item in _scene.screens)
-        FButton.raw(
+      for (final (index, item) in _scene.screens.indexed)
+        Row(
           key: ValueKey(item.id),
-          variant: item.id == _selected ? .secondary : .ghost,
-          style: item.id == _selected
-              ? const .context()
-              : .delta(
-                  decoration: .delta([
-                    .exact({
-                      .hovered,
-                      .pressed,
-                    }, .shapeDelta(color: context.theme.colors.muted)),
-                  ]),
-                ),
-          selected: item.id == _selected,
-          onPress: () {
-            if (item.id == _selected) return;
-            setState(() {
-              _selected = item.id;
-              _syncControls();
-            });
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
-              spacing: 8,
-              children: [
-                Icon(TablerIcons.device_desktop, size: 16),
-                Expanded(
-                  child: Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+          spacing: 4,
+          children: [
+            Expanded(
+              child: FButton.raw(
+                variant: item.id == _selected ? .secondary : .ghost,
+                style: item.id == _selected
+                    ? const .context()
+                    : .delta(
+                        decoration: .delta([
+                          .exact({
+                            .hovered,
+                            .pressed,
+                          }, .shapeDelta(color: context.theme.colors.muted)),
+                        ]),
+                      ),
+                selected: item.id == _selected,
+                onPress: () {
+                  if (item.id == _selected) return;
+                  setState(() {
+                    _selected = item.id;
+                    _syncControls();
+                  });
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      Icon(TablerIcons.device_desktop, size: 16),
+                      Expanded(
+                        child: Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (item.id == _selected)
+                        const Icon(TablerIcons.check, size: 16)
+                      else
+                        const SizedBox(width: 16),
+                    ],
                   ),
                 ),
-                if (item.id == _selected)
-                  const Icon(TablerIcons.check, size: 16)
-                else
-                  const SizedBox(width: 16),
-              ],
+              ),
             ),
-          ),
+            AppIconButton(
+              icon: TablerIcons.arrow_up,
+              tooltip: '上移一层',
+              size: .xs,
+              onPress: index < _scene.screens.length - 1
+                  ? () => _moveLayer(item.id, 1)
+                  : null,
+            ),
+            AppIconButton(
+              icon: TablerIcons.arrow_down,
+              tooltip: '下移一层',
+              size: .xs,
+              onPress: index > 0 ? () => _moveLayer(item.id, -1) : null,
+            ),
+          ],
         ),
     ],
   );
@@ -1063,39 +1086,40 @@ class _EffectScreenState extends State<EffectScreen>
     final hasMedia =
         s != null && (s.content == 'image' || s.content == 'video');
     final isText = s != null && s.content == 'text';
-    final sections = <Widget>[
-      _sceneSection(
-        '屏体列表',
-        [
-          _screenList(),
-          InlineControls(
-            children: [
-              SideButton(
-                '添加屏体',
-                icon: TablerIcons.plus,
-                inline: true,
-                onPressed: _scene.screens.length >= 8 ? null : _addScreen,
-              ),
-              SideButton(
-                '复制',
-                inline: true,
-                onPressed: s == null ? null : _duplicate,
-              ),
-              SideButton(
-                '删除',
-                inline: true,
-                onPressed: s == null ? null : _delete,
-                destructive: true,
-              ),
-            ],
-          ),
-        ],
-        trailing: Text(
-          '${_scene.screens.length} / 8',
-          style: TextStyle(color: context.theme.colors.mutedForeground),
+    final screenList = _sceneSection(
+      '屏体列表',
+      [
+        _screenList(),
+        InlineControls(
+          children: [
+            SideButton(
+              '添加屏体',
+              icon: TablerIcons.plus,
+              inline: true,
+              onPressed: _scene.screens.length >= 8 ? null : _addScreen,
+            ),
+            SideButton(
+              '复制',
+              inline: true,
+              onPressed: s == null ? null : _duplicate,
+            ),
+            SideButton(
+              '删除',
+              inline: true,
+              onPressed: s == null ? null : _delete,
+              destructive: true,
+            ),
+          ],
         ),
+      ],
+      trailing: Text(
+        '${_scene.screens.length} / 8',
+        style: TextStyle(color: context.theme.colors.mutedForeground),
       ),
-      if (!_showAnnotations && s != null) ...[
+    );
+    final screenSettings = [
+      screenList,
+      if (s != null) ...[
         _sceneSection('位置与形状', [
           FieldLabel(
             '名称',
@@ -1214,17 +1238,6 @@ class _EffectScreenState extends State<EffectScreen>
                     integer: true,
                   ),
                 ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: SideButton('下移一层', onPressed: () => _moveLayer(-1)),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SideButton('上移一层', onPressed: () => _moveLayer(1)),
               ),
             ],
           ),
@@ -1529,7 +1542,10 @@ class _EffectScreenState extends State<EffectScreen>
           ),
         ]),
       ],
-      if (_showAnnotations && s != null)
+    ];
+    final annotationSettings = [
+      screenList,
+      if (s != null)
         _sceneSection('屏体尺寸标注', [
           CheckRow(
             label: '显示屏体尺寸标注',
@@ -1588,42 +1604,41 @@ class _EffectScreenState extends State<EffectScreen>
           ),
           _hint('物理尺寸仅用于标注，不改变画面中的屏体大小。'),
         ]),
-      if (_showAnnotations)
-        _sceneSection('自定义标注', [
-          FieldLabel(
-            '标注文字',
-            AppTextField(controller: _c['annotationText']!, maxLength: 80),
-          ),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: [
-              for (final mode in ['horizontal', 'vertical', 'free'])
-                FButton(
-                  mainAxisSize: MainAxisSize.min,
-                  variant: _annotationMode == mode ? .secondary : .ghost,
-                  onPress: () => setState(() => _annotationMode = mode),
+      _sceneSection('自定义标注', [
+        FieldLabel(
+          '标注文字',
+          AppTextField(controller: _c['annotationText']!, maxLength: 80),
+        ),
+        Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [
+            for (final mode in ['horizontal', 'vertical', 'free'])
+              FButton(
+                mainAxisSize: MainAxisSize.min,
+                variant: _annotationMode == mode ? .secondary : .ghost,
+                onPress: () => setState(() => _annotationMode = mode),
 
-                  prefix: const Icon(TablerIcons.plus, size: 14),
-                  child: Text(
-                    {'horizontal': '横向', 'vertical': '纵向', 'free': '自由'}[mode]!,
-                  ),
+                prefix: const Icon(TablerIcons.plus, size: 14),
+                child: Text(
+                  {'horizontal': '横向', 'vertical': '纵向', 'free': '自由'}[mode]!,
                 ),
-            ],
-          ),
-          SideButton(
-            '清空自定义标注',
-            onPressed: () {
-              _checkpoint();
-              setState(() => _scene.annotations.clear());
-            },
-          ),
-          _hint(
-            _annotationMode == null
-                ? '选择方向后，在画布按住并拖到终点。'
-                : '标注模式：在画布拖动绘制，Esc 取消。',
-          ),
-        ]),
+              ),
+          ],
+        ),
+        SideButton(
+          '清空自定义标注',
+          onPressed: () {
+            _checkpoint();
+            setState(() => _scene.annotations.clear());
+          },
+        ),
+        _hint(
+          _annotationMode == null
+              ? '选择方向后，在画布按住并拖到终点。'
+              : '标注模式：在画布拖动绘制，Esc 取消。',
+        ),
+      ]),
     ];
     return SizedBox(
       width: width,
@@ -1632,67 +1647,45 @@ class _EffectScreenState extends State<EffectScreen>
           color: context.theme.colors.card,
           border: Border(left: BorderSide(color: context.theme.colors.border)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('屏体设置')),
-                  ButtonSegment(value: true, label: Text('标注设置')),
-                ],
-                selected: {_showAnnotations},
-                showSelectedIcon: false,
-                onSelectionChanged: (value) =>
-                    setState(() => _showAnnotations = value.single),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: FTabs(
+            expands: true,
+            contentPhysics: const NeverScrollableScrollPhysics(),
+            children: [
+              FTabEntry(
+                label: const Text('屏体设置'),
+                child: _settingsTab('screen-settings', screenSettings),
               ),
-            ),
-            Divider(height: 1, color: context.theme.colors.border),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: workbenchMotionDuration(context),
-                switchInCurve: workbenchTransitionCurve,
-                switchOutCurve: workbenchTransitionCurve,
-                layoutBuilder: (current, previous) => Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    for (final child in previous)
-                      ExcludeFocus(
-                        child: ExcludeSemantics(
-                          child: IgnorePointer(child: child),
-                        ),
-                      ),
-                    ?current,
-                  ],
-                ),
-                child: SingleChildScrollView(
-                  key: PageStorageKey(_showAnnotations),
-                  primary: false,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (index, section) in sections.indexed) ...[
-                        if (index > 0)
-                          Divider(
-                            height: 1,
-                            color: context.theme.colors.border,
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: section,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+              FTabEntry(
+                label: const Text('标注设置'),
+                child: _settingsTab('annotation-settings', annotationSettings),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _settingsTab(String key, List<Widget> sections) =>
+      SingleChildScrollView(
+        key: PageStorageKey(key),
+        primary: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, section) in sections.indexed) ...[
+              if (index > 0)
+                Divider(height: 1, color: context.theme.colors.border),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: section,
+              ),
+            ],
+          ],
+        ),
+      );
 
   Widget _exportBar() => WorkbenchExportBar(
     title: '导出场景',
@@ -1741,16 +1734,14 @@ class _EffectScreenState extends State<EffectScreen>
           ),
         ),
       ),
-      SideButton(
+      WorkbenchBarButton(
         '导出 PNG',
         icon: TablerIcons.download,
-        inline: true,
         onPressed: _recording || _pngBusy ? null : _exportPng,
       ),
-      SideButton(
+      WorkbenchBarButton(
         '导出视频',
         icon: TablerIcons.download,
-        inline: true,
         onPressed: _recording ? null : _exportVideo,
       ),
     ],

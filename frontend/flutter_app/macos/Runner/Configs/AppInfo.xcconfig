@@ -5,7 +5,7 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = led_structure_studio
+PRODUCT_NAME = ScreenFrame
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = com.example.ledStructureStudio

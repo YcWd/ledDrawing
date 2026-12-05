@@ -36,40 +36,111 @@ class AppDialog extends StatelessWidget {
     required this.title,
     this.content,
     this.actions = const [],
+    this.canClose = true,
   });
 
   final Widget title;
   final Widget? content;
   final List<Widget> actions;
+  final bool canClose;
 
   @override
-  Widget build(BuildContext context) => FDialog(
+  Widget build(BuildContext context) => FDialog.adaptive(
     animation: ModalRoute.of(context)?.animation,
-    builder: (context, style) => Material(
-      type: MaterialType.transparency,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            DefaultTextStyle.merge(
-              style: style.titleTextStyle,
-              child: Semantics(header: true, child: title),
-            ),
-            if (content case final body?)
-              Flexible(child: SingleChildScrollView(child: body)),
-            if (actions.isNotEmpty)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Wrap(spacing: 8, runSpacing: 8, children: actions),
+    horizontalBuilder: (context, style) => _layout(context, style, vertical: false),
+    verticalBuilder: (context, style) => _layout(context, style, vertical: true),
+  );
+
+  Widget _layout(
+    BuildContext context,
+    FDialogStyle style, {
+    required bool vertical,
+  }) => Material(
+    type: MaterialType.transparency,
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 20,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: DefaultTextStyle.merge(
+                    style: style.titleTextStyle,
+                    child: Semantics(header: true, child: title),
+                  ),
+                ),
               ),
-          ],
-        ),
+              AppIconButton(
+                icon: TablerIcons.x,
+                tooltip: '关闭弹窗',
+                size: .sm,
+                iconSize: 16,
+                onPress: canClose ? () => Navigator.maybePop(context) : null,
+              ),
+            ],
+          ),
+          if (content case final body?)
+            Flexible(
+              child: SingleChildScrollView(
+                child: DefaultTextStyle.merge(
+                  style: style.bodyTextStyle,
+                  child: body,
+                ),
+              ),
+            ),
+          if (actions.isNotEmpty) _footer(context, vertical: vertical),
+        ],
       ),
     ),
   );
+
+  Widget _footer(BuildContext context, {required bool vertical}) {
+    final theme = context.theme;
+    final colors = theme.colors;
+    return FTheme(
+      data: FThemeData(
+        touch: false,
+        icons: theme.icons,
+        typography: theme.typography,
+        style: theme.style,
+        colors: colors.copyWith(
+          primary: WorkbenchColors.solidControlFill(context),
+          primaryForeground: Colors.white,
+          secondary: colors.muted,
+          secondaryForeground: colors.foreground,
+        ),
+      ),
+      child: vertical
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: actions,
+            )
+          : OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: 12,
+              overflowSpacing: 8,
+              children: [
+                for (final action in actions)
+                  IntrinsicWidth(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 76),
+                      child: action,
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
 }
 
 class AppAccordion extends StatefulWidget {
@@ -195,6 +266,41 @@ class FieldLabel extends StatelessWidget {
   );
 }
 
+Widget? _formLabel(
+  String? label, {
+  required bool isRequired,
+  required String badge,
+}) {
+  if (label == null) return null;
+  if (!isRequired) return Text(label);
+  return Semantics(
+    isRequired: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 3,
+      children: [
+        Flexible(
+          child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+        ),
+        ExcludeSemantics(
+          child: Transform.translate(
+            offset: const Offset(0, -2),
+            child: FBadge(
+              variant: .destructive,
+              style: const .delta(
+                padding: .value(EdgeInsets.symmetric(horizontal: 2, vertical: 1)),
+                labelTextStyle: .delta(fontSize: 9, height: 1.1),
+              ),
+              child: Text(badge),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Preserves the caller-owned controller and reports changes from editing only.
 class AppTextField extends StatefulWidget {
   const AppTextField({
@@ -205,6 +311,7 @@ class AppTextField extends StatefulWidget {
     this.description,
     this.error,
     this.enabled = true,
+    this.isRequired = false,
     this.autofocus = false,
     this.obscureText = false,
     this.keyboardType,
@@ -217,7 +324,7 @@ class AppTextField extends StatefulWidget {
 
   final TextEditingController controller;
   final String? label, hint, description, error;
-  final bool enabled, autofocus, obscureText;
+  final bool enabled, isRequired, autofocus, obscureText;
   final TextInputType? keyboardType;
   final int? maxLines, maxLength;
   final ValueChanged<String>? onChanged, onSubmitted;
@@ -248,7 +355,7 @@ class _AppTextFieldState extends State<AppTextField> {
         return after;
       }),
     ],
-    label: widget.label == null ? null : Text(widget.label!),
+    label: _formLabel(widget.label, isRequired: widget.isRequired, badge: '必填'),
     description: widget.description == null ? null : Text(widget.description!),
     error: widget.error == null ? null : Text(widget.error!),
     hint: widget.hint,
@@ -308,19 +415,21 @@ class SelectField<T> extends StatelessWidget {
   const SelectField({
     super.key,
     this.label,
+    this.isRequired = false,
     required this.value,
     required this.items,
     required this.onChanged,
   });
 
   final String? label;
+  final bool isRequired;
   final T? value;
   final Map<T, String> items;
   final ValueChanged<T?>? onChanged;
 
   @override
   Widget build(BuildContext context) => FSelect<T>.rich(
-    label: label == null ? null : Text(label!),
+    label: _formLabel(label, isRequired: isRequired, badge: '必选'),
     enabled: onChanged != null && items.isNotEmpty,
     control: FSelectControl.lifted(
       value: items.containsKey(value) ? value : null,
