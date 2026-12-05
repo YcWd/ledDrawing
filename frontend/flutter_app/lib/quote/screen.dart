@@ -116,6 +116,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
   _Json? _submitted;
   _Json? _saved;
   _Json? _saveBody;
+  List<_Json> _history = [];
+  bool _historyFailed = false;
+  int _historyRequest = 0;
   String? _requestKey;
   String? _type;
   String? _brand;
@@ -150,13 +153,20 @@ class _QuoteScreenState extends State<QuoteScreen> {
   void initState() {
     super.initState();
     _accountOwner = _cloud.userId;
-    if (widget.active) _scheduleLoad();
+    if (widget.active) {
+      _scheduleLoad();
+      _scheduleHistory();
+    }
   }
 
   @override
   void didUpdateWidget(covariant QuoteScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final ownerChanged = _accountOwner != _cloud.userId;
     _syncAccount();
+    if (widget.active && (ownerChanged || !oldWidget.active)) {
+      _scheduleHistory();
+    }
     if (widget.active && !oldWidget.active) {
       if (_catalog == null) _scheduleLoad();
     }
@@ -473,6 +483,148 @@ class _QuoteScreenState extends State<QuoteScreen> {
     }
   }
 
+  void _scheduleHistory() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.active) unawaited(_loadHistory());
+    });
+  }
+
+  Future<void> _loadHistory() async {
+    final owner = _cloud.userId;
+    if (owner == null) return;
+    final request = ++_historyRequest;
+    try {
+      final data = await _cloud.quoteJson('quotes', requireSession: true);
+      final history = _rows(data['quotes']);
+      if (!mounted || owner != _cloud.userId || request != _historyRequest)
+        return;
+      setState(() {
+        _history = history;
+        _historyFailed = false;
+      });
+    } on Object {
+      if (mounted && owner == _cloud.userId && request == _historyRequest) {
+        setState(() => _historyFailed = true);
+      }
+    }
+  }
+
+  Future<void> _openHistory(_Json record) async {
+    final owner = _cloud.userId;
+    _Json? loaded;
+    await _run((_) async {
+      final data = await _cloud.quoteJson(
+        "quotes/${record['id']}",
+        requireSession: true,
+      );
+      loaded = data['quote'] as _Json;
+    });
+    if (!mounted || owner != _cloud.userId || loaded == null) return;
+    final snapshot = loaded!;
+    await showAppDialog<void>(
+      context: context,
+      builder: (dialog) => AppDialog(
+        title: Text(snapshot['name'] as String),
+        content: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: QuoteReport.minWidth,
+            child: _report(snapshot: snapshot),
+          ),
+        ),
+        actions: [
+          FButton(
+            onPress: () async {
+              try {
+                final bytes = await _cloud.exportQuote(
+                  snapshot['id'] as String,
+                );
+                if (!dialog.mounted || owner != _cloud.userId) return;
+                final name = (snapshot['name'] as String).replaceAll(
+                  RegExp(r'[\\/:*?"<>|]'),
+                  '_',
+                );
+                await widget.saveExcel("$name-${snapshot['number']}", bytes);
+              } on Object catch (error) {
+                if (dialog.mounted)
+                  showAppToast(dialog, _error(error), error: true);
+              }
+            },
+            child: const Text('导出 Excel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _changeHistory(_Json record, String action) async {
+    final owner = _cloud.userId;
+    if (action == 'delete') {
+      final confirmed = await showAppDialog<bool>(
+        context: context,
+        builder: (dialog) => AppDialog(
+          title: const Text('删除报价记录？'),
+          content: Text('删除后将无法再打开或导出「${record['name']}」。'),
+          actions: [
+            FButton(
+              variant: .outline,
+              onPress: () => Navigator.pop(dialog, false),
+              child: const Text('取消'),
+            ),
+            FButton(
+              variant: .destructive,
+              onPress: () => Navigator.pop(dialog, true),
+              child: const Text('删除'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted || owner != _cloud.userId) return;
+    }
+    await _run((_) async {
+      final id = record['id'];
+      final updated = await _cloud.quoteJson(
+        'quotes/$id/$action',
+        body: {},
+        requireSession: true,
+      );
+      if (!mounted || owner != _cloud.userId) return;
+      ++_historyRequest;
+      setState(() {
+        if (action == 'delete') {
+          _history.removeWhere((row) => row['id'] == id);
+          if (_saved?['id'] == id) {
+            _saved = null;
+            _requestKey = null;
+            _saveBody = null;
+          }
+        } else {
+          _history = [
+            for (final row in _history)
+              if (row['id'] == id)
+                {...row, 'pinnedAt': updated['pinnedAt']}
+              else
+                row,
+          ];
+          _sortHistory();
+        }
+      });
+    });
+  }
+
+  void _sortHistory() {
+    _history.sort((a, b) {
+      final pin = ((b['pinnedAt'] as int?) ?? 0).compareTo(
+        (a['pinnedAt'] as int?) ?? 0,
+      );
+      if (pin != 0) return pin;
+      final date = (b['createdAt'] as int).compareTo(a['createdAt'] as int);
+      return date != 0
+          ? date
+          : (b['id'] as String).compareTo(a['id'] as String);
+    });
+  }
+
   Future<void> _preview() => _run((revision) async {
     await _cloud.restore();
     final owner = _cloud.userId;
@@ -522,11 +674,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
       requireSession: true,
       idempotencyKey: _requestKey ??= CloudProject.newId(),
     );
-    if (!mounted || revision != _revision || owner != _cloud.userId) return;
-    setState(() {
-      _saved = response['quote'] as _Json;
-      _notice = '报价已保存';
-    });
+    if (!mounted || owner != _cloud.userId) return;
+    if (revision == _revision) {
+      setState(() {
+        _saved = response['quote'] as _Json;
+        _notice = '报价已保存';
+      });
+    }
+    await _loadHistory();
   });
 
   Future<void> _export() => _run((revision) async {
@@ -645,6 +800,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
   void _syncAccount() {
     if (_accountOwner == _cloud.userId) return;
     _accountOwner = _cloud.userId;
+    _history = [];
+    _historyFailed = false;
+    ++_historyRequest;
     _overrides.clear();
     _markup.clear();
     _invalidate();
@@ -1611,8 +1769,19 @@ class _QuoteScreenState extends State<QuoteScreen> {
   static String _date(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-  QuoteReport _report() {
-    final result = _result;
+  QuoteReport _report({_Json? snapshot}) {
+    final historical = snapshot != null;
+    final saved = snapshot ?? _saved;
+    final input = historical ? snapshot['input'] as _Json : _submitted;
+    final result = historical ? snapshot['result'] as _Json : _result;
+    final moduleSku = historical ? (input?['moduleSku']) : _sku;
+    final module = historical ? null : _selectedModel;
+    final contact = historical
+        ? snapshot['contact']?.toString() ?? ''
+        : _contact.text.trim();
+    final phone = historical
+        ? snapshot['phone']?.toString() ?? ''
+        : _phone.text.trim();
     final screen = (result?['screen'] as _Json?) ?? _draftScreen();
     final deviceInfo = result?['equipment'] as _Json?;
     final power = deviceInfo?['power'] as _Json?;
@@ -1630,7 +1799,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final typeNames = {
       for (final row in _rows(_catalog?['types'])) row['id']: row['name'],
     };
-    final canEdit = !_working && result?['priceVisibility'] == 'visible';
+    final canEdit =
+        !historical && !_working && result?['priceVisibility'] == 'visible';
     final materials = <String, List<QuoteLine>>{
       '屏体部分': [],
       '控制部分': [],
@@ -1642,7 +1812,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
         : _rows(result['items']);
     for (final row in rows) {
       final key = row['lineKey'] as String;
-      final entry = bySku[row['sku'] ?? (key == 'module' ? _sku : null)];
+      final entry = bySku[row['sku'] ?? (key == 'module' ? moduleSku : null)];
       final item = entry?.item;
       final variant = entry?.variant;
       final spec = (variant?['spec'] as _Json?) ?? {};
@@ -1659,7 +1829,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
       final pitch = widthMm != null && widthPx != null && widthPx > 0
           ? _decimal(widthMm / widthPx, 2)
           : null;
-      final mode = controls[_submitted?['controlMode'] ?? _controlMode];
+      final mode =
+          controls[input?['controlMode'] ?? (historical ? null : _controlMode)];
       final specs = switch (key) {
         'module' => [
           if (pitch != null) '点间距 $pitch mm',
@@ -1745,7 +1916,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final area = screen['areaM2'];
     final areaLabel = area is num ? _decimal(area, 8) : area?.toString();
     for (final (id, name, unit) in _serviceDefinitions) {
-      final qty = _services[id]![0].text.trim();
+      final qty = historical ? '' : _services[id]![0].text.trim();
       options.add(
         extras.remove('custom:fixed-$id') ??
             (
@@ -1761,7 +1932,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
             ),
       );
     }
-    for (final item in _custom) {
+    for (final item in historical ? const <_Json>[] : _custom) {
       options.add(
         extras.remove("custom:${item['id']}") ??
             (
@@ -1788,17 +1959,21 @@ class _QuoteScreenState extends State<QuoteScreen> {
         int.tryParse(_validity.text.trim()) ??
         _defaults['validityDays'] ??
         3;
-    final savedAt = _saved?['createdAt'];
+    final savedAt = saved?['createdAt'];
     final date = savedAt is int
         ? DateTime.fromMillisecondsSinceEpoch(savedAt)
         : _generatedAt;
     final summary = result?['summary'] as _Json?;
     final bps = summary?['taxBps'];
     return QuoteReport(
-      number: _saved?['number']?.toString() ?? '—',
+      number: saved?['number']?.toString() ?? '—',
       facts: {
         '产品型号':
-            (_selectedModel?['model'] ?? _selectedModel?['name'])?.toString() ??
+            (module?['model'] ??
+                    module?['name'] ??
+                    bySku[moduleSku]?.item['model'] ??
+                    moduleSku)
+                ?.toString() ??
             '—',
         '模组数量': screen['modules'] == null
             ? '—'
@@ -1816,8 +1991,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
       tax: bps is int ? _percent(bps) : _tax.text,
       summary: summary,
       details: {
-        '联系人': _contact.text.trim().isEmpty ? '—' : _contact.text.trim(),
-        '联系电话': _phone.text.trim().isEmpty ? '—' : _phone.text.trim(),
+        '联系人': contact.isEmpty ? '—' : contact,
+        '联系电话': phone.isEmpty ? '—' : phone,
         '报价日期': date == null ? '—' : _date(date),
         '有效期限': '$days 天',
       },
@@ -2012,6 +2187,50 @@ class _QuoteScreenState extends State<QuoteScreen> {
     },
   );
 
+  Widget _historyPanel() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 4,
+    children: [
+      const SectionHeading('报价表记录'),
+      if (_historyFailed)
+        FButton(
+          variant: .outline,
+          onPress: _loadHistory,
+          child: const Text('重试加载记录'),
+        )
+      else if (_history.isEmpty)
+        Text(
+          _cloud.userId == null ? '登录后查看报价记录' : '暂无报价记录',
+          style: context.theme.typography.body.sm.copyWith(
+            color: context.theme.colors.mutedForeground,
+          ),
+        ),
+      for (final record in _history)
+        _QuoteHistoryRow(
+          key: ValueKey(record['id']),
+          name: record['name'] as String,
+          date: _date(
+            DateTime.fromMillisecondsSinceEpoch(record['createdAt'] as int),
+          ),
+          pinned: record['pinnedAt'] != null,
+          onOpen: _working ? null : () => _openHistory(record),
+          onPin: _working
+              ? null
+              : () => _changeHistory(
+                  record,
+                  record['pinnedAt'] == null ? 'pin' : 'unpin',
+                ),
+          onDelete: _working ? null : () => _changeHistory(record, 'delete'),
+        ),
+    ],
+  );
+
+  Widget _screenSettings() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 24,
+    children: [if (_catalog != null) _form(), _historyPanel()],
+  );
+
   Widget _quoteBody({required bool split}) => LayoutBuilder(
     builder: (context, constraints) {
       if (!split || constraints.maxWidth < 720) {
@@ -2023,9 +2242,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
-                if (!split && _catalog != null) ...[
+                if (!split) ...[
                   const SectionHeading('屏体设置'),
-                  _form(),
+                  _screenSettings(),
                 ],
                 _inspector(),
               ],
@@ -2082,11 +2301,127 @@ class _QuoteScreenState extends State<QuoteScreen> {
           WorkbenchSidebar(
             width: WorkbenchSidebar.widthFor(constraints.maxWidth),
             title: '屏体设置',
-            child: _catalog != null ? _form() : const SizedBox.shrink(),
+            child: _screenSettings(),
           ),
           Expanded(child: content),
         ],
       );
     },
   );
+}
+
+class _QuoteHistoryRow extends StatefulWidget {
+  const _QuoteHistoryRow({
+    super.key,
+    required this.name,
+    required this.date,
+    required this.pinned,
+    required this.onOpen,
+    required this.onPin,
+    required this.onDelete,
+  });
+
+  final String name;
+  final String date;
+  final bool pinned;
+  final VoidCallback? onOpen;
+  final VoidCallback? onPin;
+  final VoidCallback? onDelete;
+
+  @override
+  State<_QuoteHistoryRow> createState() => _QuoteHistoryRowState();
+}
+
+class _QuoteHistoryRowState extends State<_QuoteHistoryRow> {
+  bool _hovered = false;
+  bool _focused = false;
+  bool _showOnTouch = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final showActions = _hovered || _focused || _showOnTouch;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Focus(
+        canRequestFocus: false,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        child: Row(
+          children: [
+            Expanded(
+              child: FButton(
+                variant: .ghost,
+                onPress: widget.onOpen,
+                onLongPress: widget.onOpen == null
+                    ? null
+                    : () => setState(() => _showOnTouch = !_showOnTouch),
+                builder: (
+                  context,
+                  style,
+                  textStyle,
+                  iconStyle,
+                  progressStyle,
+                  child,
+                ) => Expanded(child: child!),
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    if (widget.pinned)
+                      const Icon(
+                        TablerIcons.pinned_filled,
+                        size: 14,
+                        semanticLabel: '已置顶',
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            widget.date,
+                            style: context.theme.typography.body.sm,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Visibility(
+              visible: showActions,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              maintainInteractivity: false,
+              child: Row(
+                children: [
+                  AppIconButton(
+                    icon: widget.pinned
+                        ? TablerIcons.pinned_off
+                        : TablerIcons.pinned,
+                    tooltip: widget.pinned ? '取消置顶' : '置顶',
+                    onPress: widget.onPin,
+                    size: .sm,
+                    iconSize: 16,
+                  ),
+                  AppIconButton(
+                    icon: TablerIcons.trash,
+                    tooltip: '删除',
+                    onPress: widget.onDelete,
+                    size: .sm,
+                    iconSize: 16,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

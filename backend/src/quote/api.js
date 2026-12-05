@@ -95,11 +95,12 @@ async function saveQuote(request, db, channel) {
   if (!keyPattern.test(key ?? '')) throw new ApiError(400, 'IDEMPOTENCY_KEY_REQUIRED');
   const body = await readJson(request, 32768);
   const requestHash = await hash([channel, body]);
-  const find = () => db.prepare('SELECT result_json, request_hash, price_role FROM quote_snapshots WHERE owner_id = ? AND request_key = ?')
+  const find = () => db.prepare('SELECT result_json, request_hash, price_role, deleted_at FROM quote_snapshots WHERE owner_id = ? AND request_key = ?')
     .bind(user.id, key).first();
   const replay = row => {
     if (row.price_role !== user.role) throw new ApiError(403, 'PRICE_FORBIDDEN');
     if (row.request_hash !== requestHash) throw new ApiError(409, 'IDEMPOTENCY_KEY_REUSED');
+    if (row.deleted_at != null) throw new ApiError(404, 'QUOTE_NOT_FOUND');
     return json({ quote: JSON.parse(row.result_json) });
   };
   const prior = await find();
@@ -150,11 +151,36 @@ async function saveQuote(request, db, channel) {
   throw new ApiError(409, 'PRICE_CHANGED');
 }
 
+async function listQuotes(request, db, channel) {
+  const { user } = await requireUser(request, db);
+  const { results } = await db.prepare(`
+    SELECT q.id, json_extract(q.result_json, '$.name') AS name,
+           q.created_at AS createdAt, q.pinned_at AS pinnedAt
+    FROM quote_snapshots q JOIN quote_releases r ON r.sequence = q.release_sequence
+    WHERE q.owner_id = ? AND q.price_role = ? AND q.deleted_at IS NULL AND r.channel = ?
+    ORDER BY q.pinned_at DESC, q.created_at DESC, q.id DESC
+  `).bind(user.id, user.role, channel).all();
+  return json({ quotes: results });
+}
+
+async function updateQuote(request, db, id, action) {
+  const { user } = await requireUser(request, db);
+  const field = action === 'delete' ? 'deleted_at' : 'pinned_at';
+  const value = action === 'unpin' ? null : Date.now();
+  const row = await db.prepare(`
+    UPDATE quote_snapshots SET ${field} = ?
+    WHERE id = ? AND owner_id = ? AND price_role = ? AND deleted_at IS NULL
+    RETURNING id, pinned_at AS pinnedAt
+  `).bind(value, id, user.id, user.role).first();
+  if (!row) throw new ApiError(404, 'QUOTE_NOT_FOUND');
+  return json(row);
+}
+
 async function readQuote(request, db, match, format) {
   const { user } = await requireUser(request, db);
   const row = await db.prepare(`
     SELECT q.result_json, q.price_role FROM quote_snapshots q
-    WHERE q.owner_id = ? AND q.id = ?
+    WHERE q.owner_id = ? AND q.id = ? AND q.deleted_at IS NULL
   `).bind(user.id, match[1]).first();
   if (!row) throw new ApiError(404, 'QUOTE_NOT_FOUND');
   if (row.price_role !== user.role) {
@@ -177,15 +203,22 @@ export async function quoteRequest(request, url, db) {
   const variantMatch = /^items\/([a-zA-Z0-9_-]{1,64})\/variants$/.exec(route);
   const priceMatch = /^prices\/([a-zA-Z0-9_-]{1,64})$/.exec(route);
   const quoteMatch = /^quotes\/([a-f0-9-]{36})(\/export)?$/.exec(route);
+  const actionMatch = /^quotes\/([a-f0-9-]{36})\/(pin|unpin|delete)$/.exec(route);
   if (!['catalog', 'models', 'preview', 'quotes', 'admin/preflight', 'admin/releases'].includes(route) &&
-      !variantMatch && !priceMatch && !quoteMatch) throw new ApiError(404, 'NOT_FOUND');
+      !variantMatch && !priceMatch && !quoteMatch && !actionMatch) throw new ApiError(404, 'NOT_FOUND');
 
-  const method = ['preview', 'quotes', 'admin/preflight', 'admin/releases'].includes(route) ? 'POST' : 'GET';
-  if (request.method !== method) throw new ApiError(405, 'METHOD_NOT_ALLOWED', { Allow: method });
+  const methods = route === 'quotes' ? ['GET', 'POST']
+    : actionMatch || ['preview', 'admin/preflight', 'admin/releases'].includes(route) ? ['POST'] : ['GET'];
+  if (!methods.includes(request.method)) {
+    throw new ApiError(405, 'METHOD_NOT_ALLOWED', { Allow: methods.join(', ') });
+  }
   const channel = url.searchParams.get('channel') ?? 'production';
   if (!['production', 'demo'].includes(channel)) throw new ApiError(400, 'INVALID_CHANNEL');
   if (quoteMatch) return readQuote(request, db, quoteMatch, url.searchParams.get('format'));
-  if (route === 'quotes') return saveQuote(request, db, channel);
+  if (actionMatch) return updateQuote(request, db, actionMatch[1], actionMatch[2]);
+  if (route === 'quotes') {
+    return request.method === 'GET' ? listQuotes(request, db, channel) : saveQuote(request, db, channel);
+  }
   if (route.startsWith('admin/')) return publish(request, db, channel, route === 'admin/preflight');
   const release = await latest(db, channel);
   if (!release) throw new ApiError(404, 'CATALOG_NOT_PUBLISHED');
