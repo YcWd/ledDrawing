@@ -37,18 +37,23 @@ class AppDialog extends StatelessWidget {
     this.content,
     this.actions = const [],
     this.canClose = true,
+    this.constraints = const BoxConstraints(minWidth: 280, maxWidth: 560),
   });
 
   final Widget title;
   final Widget? content;
   final List<Widget> actions;
   final bool canClose;
+  final BoxConstraints constraints;
 
   @override
   Widget build(BuildContext context) => FDialog.adaptive(
+    constraints: constraints,
     animation: ModalRoute.of(context)?.animation,
-    horizontalBuilder: (context, style) => _layout(context, style, vertical: false),
-    verticalBuilder: (context, style) => _layout(context, style, vertical: true),
+    horizontalBuilder: (context, style) =>
+        _layout(context, style, vertical: false),
+    verticalBuilder: (context, style) =>
+        _layout(context, style, vertical: true),
   );
 
   Widget _layout(

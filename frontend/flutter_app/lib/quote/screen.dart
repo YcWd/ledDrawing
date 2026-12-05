@@ -135,6 +135,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   String? _notice;
   bool _loading = false;
   bool _working = false;
+  bool _formEdited = false;
   int _revision = 0;
 
   CloudProjects get _cloud => widget.cloud;
@@ -210,6 +211,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
 
   void _edit(VoidCallback change) => setState(() {
     change();
+    _formEdited = true;
     _invalidate();
   });
 
@@ -521,18 +523,28 @@ class _QuoteScreenState extends State<QuoteScreen> {
     });
     if (!mounted || owner != _cloud.userId || loaded == null) return;
     final snapshot = loaded!;
-    await showAppDialog<void>(
+    final edit = await showAppDialog<bool>(
       context: context,
       builder: (dialog) => AppDialog(
         title: Text(snapshot['name'] as String),
-        content: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: QuoteReport.minWidth,
-            child: _report(snapshot: snapshot),
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 1120),
+        content: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: constraints.maxWidth.clamp(QuoteReport.minWidth, 1080),
+              child: _report(snapshot: snapshot),
+            ),
           ),
         ),
         actions: [
+          FButton(
+            variant: .outline,
+            onPress: _catalog == null || _loading
+                ? null
+                : () => Navigator.pop(dialog, true),
+            child: const Text('编辑'),
+          ),
           FButton(
             onPress: () async {
               try {
@@ -555,6 +567,137 @@ class _QuoteScreenState extends State<QuoteScreen> {
         ],
       ),
     );
+    if (edit == true && mounted && owner == _cloud.userId) {
+      await _refillHistory(snapshot, owner);
+    }
+  }
+
+  Future<void> _refillHistory(_Json snapshot, String? owner) async {
+    if (_formEdited || _result != null) {
+      final replace = await showAppDialog<bool>(
+        context: context,
+        builder: (dialog) => AppDialog(
+          title: const Text('替换当前表单？'),
+          content: const Text('编辑这条报价记录会用记录中的数据替换当前表单。'),
+          actions: [
+            FButton(
+              variant: .outline,
+              onPress: () => Navigator.pop(dialog, false),
+              child: const Text('取消'),
+            ),
+            FButton(
+              onPress: () => Navigator.pop(dialog, true),
+              child: const Text('替换并编辑'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true) return;
+    }
+    if (!mounted || owner != _cloud.userId || _catalog == null) return;
+    final input = snapshot['input'] as _Json;
+    final result = snapshot['result'] as _Json;
+    final layout = input['layout'] as _Json;
+    final screen = result['screen'] as _Json;
+    final savedSku = input['moduleSku'];
+    final model = _rows(_catalog?['models'])
+        .where(
+          (row) =>
+              _rows(row['variants'])
+                  .any((variant) => variant['sku'] == savedSku),
+        )
+        .firstOrNull;
+    final locked = layout['mode'] == 'locked_grid';
+    final equipmentSkus = (input['equipmentSkus'] as _Json?) ?? {};
+    final equipmentChoices = (input['equipmentChoices'] as _Json?) ?? {};
+    final equipmentItems = {
+      for (final item in _rows(_catalog?['options']))
+        if (_rows(item['variants'])
+            .any((variant) => variant['sku'] == equipmentSkus[item['kind']]))
+          item['kind'] as String: item['id'] as String,
+    };
+    final custom = _rows(input['customItems']);
+    String metres(Object? millimetres) {
+      final value = double.tryParse('$millimetres');
+      return value == null ? '' : _decimal(value / 1000, 9);
+    }
+
+    _edit(() {
+      _drawing = locked
+          ? (
+              layout: Map.of(layout),
+              power: (input['drawingPower'] as _Json?) ?? {},
+              projectId: snapshot['projectId'] as String?,
+            )
+          : null;
+      _drawingOwner = locked ? owner : null;
+      _width.text = metres(layout['widthMm'] ?? screen['widthMm']);
+      _height.text = metres(layout['heightMm'] ?? screen['heightMm']);
+      _type = model?['typeId'] as String? ?? _defaults['typeId'] as String?;
+      _brand = null;
+      _model = model?['id'] as String?;
+      _sku = model == null ? null : savedSku as String;
+      _controlMode =
+          (input['controlMode'] ?? _defaults['controlMode']) as String?;
+      _controlBrand = input['controlBrandId'] as String?;
+      _powerBrand = input['powerBrandId'] as String?;
+      _loadTier = (input['loadTier'] ?? _defaults['loadTier']) as int?;
+      _equipmentItemIds
+        ..clear()
+        ..addAll(equipmentItems);
+      _equipmentSkus
+        ..clear()
+        ..addAll({
+          for (final kind in equipmentItems.keys)
+            kind: equipmentSkus[kind] as String,
+        });
+      _equipmentChoices
+        ..clear()
+        ..addAll({
+          for (final entry in equipmentChoices.entries)
+            if (entry.value != 'specific' ||
+                equipmentItems.containsKey(entry.key))
+              entry.key: entry.value as String,
+        });
+      _accessories
+        ..clear()
+        ..addAll(((input['accessories'] as _Json?) ?? {}).cast<String, bool>());
+      _overrides
+        ..clear()
+        ..addAll(((input['overrides'] as _Json?) ?? {}).cast<String, int>());
+      _tax.text = _percent(
+        input['taxBps'] as int? ??
+            (result['summary'] as _Json?)?['taxBps'] as int? ??
+            0,
+      );
+      _markup.text = input['markupBps'] == null
+          ? ''
+          : _percent(input['markupBps'] as int);
+      _validity.text =
+          (input['validityDays'] ?? result['validityDays'])?.toString() ?? '';
+      _name.text = snapshot['name'] as String;
+      _contact.text = snapshot['contact'] as String? ?? '';
+      _phone.text = snapshot['phone'] as String? ?? '';
+      final fixedIds = {for (final id in _services.keys) 'fixed-$id'};
+      _custom
+        ..clear()
+        ..addAll(
+          custom.where((row) => !fixedIds.contains(row['id'])).map(Map.of),
+        );
+      for (final entry in _services.entries) {
+        final row = custom
+            .where((row) => row['id'] == 'fixed-${entry.key}')
+            .firstOrNull;
+        entry.value[0].text = row?['quantity']?.toString() ?? '';
+        entry.value[1].text = row == null
+            ? ''
+            : _percent(row['unitPriceFen'] as int);
+        entry.value[2].text = row?['notes']?.toString() ?? '';
+      }
+    });
+    if (model == null || equipmentItems.length != equipmentSkus.length) {
+      setState(() => _notice = '部分原规格已停用，请重新选择模组或设备。');
+    }
   }
 
   Future<void> _changeHistory(_Json record, String action) async {
@@ -1151,6 +1294,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     hint: hint,
     onChanged: (_) => details
         ? setState(() {
+            _formEdited = true;
             _saved = null;
             _saveBody = null;
             _requestKey = null;
