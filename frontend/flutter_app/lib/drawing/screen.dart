@@ -3,10 +3,12 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
+import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 
 import '../cloud/project_dialog.dart';
 import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
+import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/workbench.dart';
 import 'drawing_doc.dart';
@@ -527,7 +529,19 @@ class DrawingScreenState extends State<DrawingScreen> {
             for (final vertical in [false, true])
               Expanded(
                 child: FRadio(
-                  label: Text(vertical ? '▥ 竖装' : '▤ 横装'),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      Icon(
+                        vertical
+                            ? TablerIcons.rectangle_vertical
+                            : TablerIcons.rectangle,
+                        size: 14,
+                      ),
+                      Text(vertical ? '竖装' : '横装'),
+                    ],
+                  ),
                   value: _vertical == vertical,
                   onChange: (_) {
                     if (_vertical == vertical) return;
@@ -686,11 +700,8 @@ class DrawingScreenState extends State<DrawingScreen> {
     );
   }
 
-  Widget _buildToolbar({required bool split}) => WorkbenchBar(
-    windowToolbar: true,
-    navigation: split
-        ? WorkbenchNavigation.whenSidebarCollapsed
-        : WorkbenchNavigation.always,
+  Widget _buildToolbar() => WorkbenchBar(
+    toolbar: WorkbenchToolbar.workspace,
     child: Align(
       alignment: Alignment.centerRight,
       child: InlineControls(
@@ -699,13 +710,14 @@ class DrawingScreenState extends State<DrawingScreen> {
             mainAxisSize: MainAxisSize.min,
             variant: .outline,
             onPress: showCloudProjects,
-            prefix: const Icon(Icons.cloud_outlined, size: 17),
+            prefix: const Icon(TablerIcons.cloud, size: 17),
             child: const Text('云项目'),
           ),
           FButton(
             mainAxisSize: MainAxisSize.min,
             onPress: _generate,
-            child: const Text('ϟ  生成图纸'),
+            prefix: const Icon(TablerIcons.bolt, size: 17),
+            child: const Text('生成图纸'),
           ),
           FButton(
             mainAxisSize: MainAxisSize.min,
@@ -719,7 +731,8 @@ class DrawingScreenState extends State<DrawingScreen> {
               _toast('已恢复默认参数');
             },
 
-            child: const Text('↺ 恢复默认参数'),
+            prefix: const Icon(TablerIcons.rotate, size: 17),
+            child: const Text('恢复默认参数'),
           ),
         ],
       ),
@@ -728,6 +741,8 @@ class DrawingScreenState extends State<DrawingScreen> {
 
   Widget _buildPreview() {
     final doc = _doc;
+    final colors = context.theme.colors;
+    final statusColor = _dirty ? colors.mutedForeground : colors.foreground;
     return FCard(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -737,14 +752,19 @@ class DrawingScreenState extends State<DrawingScreen> {
             Row(
               children: [
                 const Expanded(child: SectionHeading('图纸预览')),
-                Text(
-                  _dirty ? '● 参数已修改，待生成' : '● 已生成',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: _dirty
-                        ? context.theme.colors.mutedForeground
-                        : context.theme.colors.foreground,
-                  ),
+                Row(
+                  spacing: 3,
+                  children: [
+                    Icon(
+                      TablerIcons.point_filled,
+                      size: 14,
+                      color: statusColor,
+                    ),
+                    Text(
+                      _dirty ? '参数已修改，待生成' : '已生成',
+                      style: TextStyle(fontSize: 11, color: statusColor),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -777,7 +797,7 @@ class DrawingScreenState extends State<DrawingScreen> {
                           : () => setState(
                               () => _zoom = (_zoom - 25).clamp(50, 300),
                             ),
-                      child: const Text('−', semanticsLabel: '缩小'),
+                      child: const Icon(TablerIcons.minus, semanticLabel: '缩小'),
                     ),
                     Text(
                       '$_zoom%',
@@ -793,7 +813,7 @@ class DrawingScreenState extends State<DrawingScreen> {
                           : () => setState(
                               () => _zoom = (_zoom + 25).clamp(50, 300),
                             ),
-                      child: const Text('＋', semanticsLabel: '放大'),
+                      child: const Icon(TablerIcons.plus, semanticLabel: '放大'),
                     ),
                     FButton(
                       variant: .ghost,
@@ -841,7 +861,15 @@ class DrawingScreenState extends State<DrawingScreen> {
                                 child: SizedBox(
                                   width: width,
                                   height: height,
-                                  child: CustomPaint(painter: DocPainter(doc)),
+                                  child: AnimatedSwitcher(
+                                    duration: workbenchMotionDuration(context),
+                                    switchInCurve: workbenchTransitionCurve,
+                                    switchOutCurve: workbenchTransitionCurve,
+                                    child: CustomPaint(
+                                      key: ValueKey(_view),
+                                      painter: DocPainter(doc),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -918,17 +946,20 @@ class DrawingScreenState extends State<DrawingScreen> {
               ),
             ),
             SideButton(
-              '↓ 导出 SVG',
+              '导出 SVG',
+              icon: TablerIcons.download,
               inline: true,
               onPressed: _exporting ? null : () => _export('svg'),
             ),
             SideButton(
-              '↓ 导出 PNG',
+              '导出 PNG',
+              icon: TablerIcons.download,
               inline: true,
               onPressed: _exporting ? null : () => _export('png'),
             ),
             SideButton(
-              '↓ 导出 PDF',
+              '导出 PDF',
+              icon: TablerIcons.download,
               inline: true,
               onPressed: _exporting ? null : () => _export('pdf'),
             ),
@@ -1068,12 +1099,12 @@ class DrawingScreenState extends State<DrawingScreen> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final split = constraints.maxWidth >= 680;
+        final split = WorkbenchSidebar.canSplit(constraints.maxWidth);
         final content = WorkbenchContent(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildToolbar(split: split),
+              _buildToolbar(),
               Expanded(
                 child: SingleChildScrollView(
                   primary: false,

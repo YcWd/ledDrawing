@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
+import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 
 import '../widgets/controls.dart';
 import '../widgets/workbench.dart';
@@ -616,7 +617,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     FButton(
       variant: .outline,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      suffix: const Icon(FLucideIcons.chevronDown),
+      suffix: const Icon(TablerIcons.chevron_down),
       onPress: disabled || _rows(_defaults['accessories']).isEmpty
           ? null
           : _accessoryMenu,
@@ -1261,7 +1262,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                           mainAxisSize: MainAxisSize.min,
                           variant: .outline,
                           onPress: disabled ? null : _bringDrawing,
-                          prefix: const Icon(Icons.input),
+                          prefix: const Icon(TablerIcons.arrow_bar_to_right),
                           child: const Text('带入绘图'),
                         ),
                         if (_drawing != null)
@@ -1493,7 +1494,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 subtitle: _equipmentSkus[kind] == null
                     ? null
                     : Text(_equipmentSkus[kind]!),
-                suffix: const Icon(FLucideIcons.chevronRight),
+                suffix: const Icon(TablerIcons.chevron_right),
                 enabled: !disabled,
                 onPress: disabled ? null : () => _equipment(kind),
               ),
@@ -1518,7 +1519,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   onPress: disabled ? null : () => _addCustom(item),
                   suffix: AppIconButton(
                     tooltip: '移除 ${item['name']}',
-                    icon: FLucideIcons.circleMinus,
+                    icon: TablerIcons.circle_minus,
                     onPress: disabled
                         ? null
                         : () => _edit(() {
@@ -1530,7 +1531,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
               FButton(
                 variant: .outline,
                 onPress: disabled ? null : () => _addCustom(),
-                prefix: const Icon(Icons.add),
+                prefix: const Icon(TablerIcons.plus),
                 child: const Text('添加自定义项'),
               ),
             ],
@@ -1603,7 +1604,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
           FButton(
             variant: .outline,
             onPress: _working ? null : () => _fillMissingPrices(items),
-            prefix: const Icon(Icons.edit_outlined),
+            prefix: const Icon(TablerIcons.pencil),
             child: const Text('填写缺少的单价'),
           ),
         const SizedBox(height: 12),
@@ -1693,7 +1694,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
               mainAxisSize: MainAxisSize.min,
               variant: .outline,
               onPress: _working || _saved == null ? null : _export,
-              prefix: const Icon(Icons.download),
+              prefix: const Icon(TablerIcons.download),
               child: const Text('导出 Excel'),
             ),
           ],
@@ -1722,11 +1723,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
         name;
   }
 
-  Widget _toolbar({required bool split}) => WorkbenchBar(
-    windowToolbar: true,
-    navigation: split
-        ? WorkbenchNavigation.whenSidebarCollapsed
-        : WorkbenchNavigation.always,
+  Widget _toolbar() => WorkbenchBar(
+    toolbar: WorkbenchToolbar.workspace,
     child: Row(
       spacing: 8,
       children: [
@@ -1737,7 +1735,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
           mainAxisSize: MainAxisSize.min,
           variant: .ghost,
           onPress: _working || _loading ? null : _loadCatalog,
-          prefix: const Icon(Icons.refresh),
+          prefix: const Icon(TablerIcons.refresh),
           child: const Text('刷新目录'),
         ),
         Flexible(
@@ -1745,7 +1743,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
             mainAxisSize: MainAxisSize.min,
             variant: .outline,
             onPress: _working ? null : _account,
-            prefix: const Icon(Icons.person_outline),
+            prefix: const Icon(TablerIcons.user),
             child: Flexible(
               child: Text(
                 _cloud.username ?? '账号',
@@ -1761,7 +1759,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   Widget _quoteContent({required bool split}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _toolbar(split: split),
+      _toolbar(),
       if (_loading || _working) const FProgress(),
       if (_notice case final notice?)
         Padding(
@@ -1803,14 +1801,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final split = constraints.maxWidth >= 680;
+      final split = WorkbenchSidebar.canSplit(constraints.maxWidth);
       final content = WorkbenchContent(child: _quoteContent(split: split));
       if (!split) return content;
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           WorkbenchSidebar(
-            width: (constraints.maxWidth * .34).clamp(280.0, 440.0),
+            width: WorkbenchSidebar.widthFor(constraints.maxWidth, wide: true),
             title: '报价',
             child: _catalog != null
                 ? _form(showMetrics: false)

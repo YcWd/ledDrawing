@@ -1,4 +1,7 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:forui/forui.dart';
+import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/window_controls.dart';
@@ -8,11 +11,13 @@ import 'controls.dart';
 class WorkbenchContent extends StatelessWidget {
   const WorkbenchContent({super.key, required this.child});
 
+  static const _margin = EdgeInsets.fromLTRB(4, 8, 8, 8);
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(0, 8, 8, 8),
+    padding: _margin,
     child: FCard(clipBehavior: Clip.antiAlias, child: child),
   );
 }
@@ -20,6 +25,9 @@ class WorkbenchContent extends StatelessWidget {
 class WorkbenchChrome extends InheritedWidget {
   const WorkbenchChrome({
     super.key,
+    required this.railWidth,
+    required this.sidebarWidth,
+    required this.sidebarProgress,
     required this.windowButtons,
     required this.sidebarCollapsed,
     required this.onToggleSidebar,
@@ -28,6 +36,9 @@ class WorkbenchChrome extends InheritedWidget {
     required super.child,
   });
 
+  final double railWidth;
+  final double sidebarWidth;
+  final double sidebarProgress;
   final Widget? windowButtons;
   final bool sidebarCollapsed;
   final VoidCallback onToggleSidebar;
@@ -37,34 +48,38 @@ class WorkbenchChrome extends InheritedWidget {
   static WorkbenchChrome? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WorkbenchChrome>();
 
-  Widget navigation({bool sidebarAvailable = false, bool spread = false}) =>
-      Row(
-        mainAxisSize: spread ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          if (sidebarAvailable)
-            AppIconButton(
-              icon: sidebarCollapsed
-                  ? FLucideIcons.panelLeftOpen
-                  : FLucideIcons.panelLeftClose,
-              tooltip: sidebarCollapsed ? '展开侧栏' : '折叠侧栏',
-              onPress: onToggleSidebar,
-            ),
-          if (spread) const Spacer(),
-          AppIconButton(
-            icon: FLucideIcons.chevronLeft,
-            tooltip: '后退',
-            onPress: onBack,
-          ),
-          AppIconButton(
-            icon: FLucideIcons.chevronRight,
-            tooltip: '前进',
-            onPress: onForward,
-          ),
-        ],
-      );
+  bool get hasSidebar => sidebarWidth > 0;
+
+  double get sidebarExtent => sidebarWidth * sidebarProgress;
+
+  // AppKit draws the native window buttons over the Flutter surface.
+  double get navigationStart => WindowControls.instance.isMac ? 84 : 8;
+
+  double get navigationWidth {
+    final historyWidth = navigationStart + 2 * WorkbenchTitleBar._buttonSize;
+    if (!hasSidebar) return historyWidth;
+    return lerpDouble(
+      historyWidth +
+          WorkbenchTitleBar._buttonSize +
+          WorkbenchTitleBar._groupGap,
+      railWidth + sidebarWidth,
+      sidebarProgress,
+    )!;
+  }
+
+  double get toolbarLeadingReserve {
+    final cardStart = railWidth + sidebarExtent + WorkbenchContent._margin.left;
+    return (navigationWidth - cardStart).clamp(0.0, double.infinity);
+  }
+
+  double get toolbarTrailingReserve =>
+      windowButtons == null ? 0 : 3 * WorkbenchTitleBar._buttonSize;
 
   @override
   bool updateShouldNotify(WorkbenchChrome oldWidget) =>
+      railWidth != oldWidget.railWidth ||
+      sidebarWidth != oldWidget.sidebarWidth ||
+      sidebarProgress != oldWidget.sidebarProgress ||
       windowButtons != oldWidget.windowButtons ||
       sidebarCollapsed != oldWidget.sidebarCollapsed ||
       onToggleSidebar != oldWidget.onToggleSidebar ||
@@ -72,7 +87,84 @@ class WorkbenchChrome extends InheritedWidget {
       onForward != oldWidget.onForward;
 }
 
-enum WorkbenchNavigation { always, whenSidebarCollapsed }
+class WorkbenchTitleBar extends StatelessWidget {
+  const WorkbenchTitleBar({super.key});
+
+  static const height = 40.0;
+  static const _buttonSize = 32.0;
+  static const _groupGap = 8.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final window = WindowControls.instance;
+    final chrome = WorkbenchChrome.maybeOf(context)!;
+    final expanded = !chrome.sidebarCollapsed;
+    return Stack(
+      children: [
+        if (window.isDesktop)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: chrome.navigationWidth,
+            child: const _WindowDragRegion(),
+          ),
+        Positioned(
+          top: 0,
+          left: chrome.navigationStart,
+          width: chrome.navigationWidth - chrome.navigationStart,
+          height: _buttonSize,
+          child: Row(
+            children: [
+              if (chrome.hasSidebar)
+                AppIconButton(
+                  icon: expanded
+                      ? TablerIcons.layout_sidebar_left_collapse
+                      : TablerIcons.layout_sidebar_left_expand,
+                  tooltip: expanded ? '折叠侧栏' : '展开侧栏',
+                  onPress: chrome.onToggleSidebar,
+                  size: .sm,
+                ),
+              if (chrome.hasSidebar) const Spacer(),
+              AppIconButton(
+                icon: TablerIcons.chevron_left,
+                tooltip: '后退',
+                onPress: chrome.onBack,
+                size: .sm,
+              ),
+              AppIconButton(
+                icon: TablerIcons.chevron_right,
+                tooltip: '前进',
+                onPress: chrome.onForward,
+                size: .sm,
+              ),
+              if (chrome.hasSidebar)
+                SizedBox(width: _groupGap * chrome.sidebarProgress),
+            ],
+          ),
+        ),
+        if (chrome.windowButtons case final buttons?)
+          Positioned(top: 0, right: 8, child: buttons),
+      ],
+    );
+  }
+}
+
+class _WindowDragRegion extends StatelessWidget {
+  const _WindowDragRegion();
+
+  @override
+  Widget build(BuildContext context) {
+    final window = WindowControls.instance;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onDoubleTap: window.toggleMaximize,
+      onPanStart: (_) => window.startDrag(),
+    );
+  }
+}
+
+enum WorkbenchToolbar { workspace, editor, inspector }
 
 class WorkbenchBar extends StatelessWidget {
   const WorkbenchBar({
@@ -80,15 +172,13 @@ class WorkbenchBar extends StatelessWidget {
     required this.child,
     this.bottom = false,
     this.background,
-    this.windowToolbar = false,
-    this.navigation,
+    this.toolbar,
   });
 
   final Widget child;
   final bool bottom;
   final Color? background;
-  final bool windowToolbar;
-  final WorkbenchNavigation? navigation;
+  final WorkbenchToolbar? toolbar;
 
   @override
   Widget build(BuildContext context) {
@@ -96,13 +186,15 @@ class WorkbenchBar extends StatelessWidget {
     final edge = BorderSide(color: colors.border);
     final window = WindowControls.instance;
     final chrome = WorkbenchChrome.maybeOf(context);
-    final buttons = windowToolbar ? chrome?.windowButtons : null;
-    final navigationControls = switch (navigation) {
-      WorkbenchNavigation.always => chrome?.navigation(),
-      WorkbenchNavigation.whenSidebarCollapsed
-          when chrome?.sidebarCollapsed ?? false =>
-        chrome?.navigation(sidebarAvailable: true),
-      _ => null,
+    final leading = switch (toolbar) {
+      WorkbenchToolbar.workspace ||
+      WorkbenchToolbar.editor => chrome?.toolbarLeadingReserve ?? 0.0,
+      _ => 0.0,
+    };
+    final trailing = switch (toolbar) {
+      WorkbenchToolbar.workspace ||
+      WorkbenchToolbar.inspector => chrome?.toolbarTrailingReserve ?? 0.0,
+      _ => 0.0,
     };
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -115,48 +207,10 @@ class WorkbenchBar extends StatelessWidget {
           fit: StackFit.passthrough,
           children: [
             if (!bottom && window.isDesktop)
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onDoubleTap: window.toggleMaximize,
-                  onPanStart: (_) => window.startDrag(),
-                ),
-              ),
+              const Positioned.fill(child: _WindowDragRegion()),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: buttons == null && navigationControls == null
-                    ? child
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          if (constraints.maxWidth < 360) {
-                            return Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  children: [
-                                    ?navigationControls,
-                                    const Spacer(),
-                                    ?buttons,
-                                  ],
-                                ),
-                                child,
-                              ],
-                            );
-                          }
-                          return Row(
-                            spacing: 8,
-                            children: [
-                              ?navigationControls,
-                              Expanded(child: child),
-                              ?buttons,
-                            ],
-                          );
-                        },
-                      ),
-              ),
+              padding: EdgeInsets.fromLTRB(16 + leading, 8, 16 + trailing, 8),
+              child: Align(alignment: Alignment.centerLeft, child: child),
             ),
           ],
         ),
@@ -181,84 +235,80 @@ class WorkbenchSidebar extends StatelessWidget {
   final bool trailing;
   final EdgeInsetsGeometry padding;
 
-  static const _navigationHeight = 36.0;
-  static const _titleHeight = 32.0;
-  static const logoSize = 28.0;
-  static const logoTop = _navigationHeight + (_titleHeight - logoSize) / 2;
+  static bool canSplit(double width) => width >= 680;
 
-  static double widthFor(double width) => (width * .26).clamp(208, 288);
+  static double widthFor(double width, {bool wide = false}) =>
+      wide ? (width * .34).clamp(280, 440) : (width * .26).clamp(208, 288);
 
   @override
   Widget build(BuildContext context) {
     final chrome = WorkbenchChrome.maybeOf(context);
     final colors = context.theme.colors;
-    final background = WorkbenchColors.of(context).sidebar;
-    final window = WindowControls.instance;
-    return Visibility(
-      visible: trailing || !(chrome?.sidebarCollapsed ?? false),
-      maintainState: true,
-      child: SizedBox(
-        width: width,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: background,
-            border: trailing
-                ? Border(left: BorderSide(color: colors.border))
-                : null,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (trailing)
-                WorkbenchBar(
-                  background: background,
-                  child: SectionHeading(title),
-                )
-              else ...[
-                SizedBox(
-                  height: _navigationHeight,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (window.isDesktop)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onDoubleTap: window.toggleMaximize,
-                          onPanStart: (_) => window.startDrag(),
-                        ),
-                      if (chrome != null)
-                        Padding(
-                          padding: EdgeInsets.only(
-                            left: window.isMac ? 32 : 12,
-                            right: 8,
-                          ),
-                          child: chrome.navigation(
-                            sidebarAvailable: true,
-                            spread: true,
-                          ),
-                        ),
-                    ],
-                  ),
+    final background = WorkbenchColors.of(context).shell;
+    final content = SizedBox(
+      width: width,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: background,
+          border: trailing
+              ? Border(left: BorderSide(color: colors.border))
+              : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (trailing)
+              WorkbenchBar(
+                background: background,
+                toolbar: WorkbenchToolbar.inspector,
+                child: SectionHeading(title),
+              )
+            else
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  chrome == null ? 8 : WorkbenchTitleBar.height + 8,
+                  16,
+                  4,
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: SizedBox(
-                    height: _titleHeight,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SectionHeading(title),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: context.theme.typography.body.lg.copyWith(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-              ],
-              Expanded(
-                child: SingleChildScrollView(
-                  primary: false,
-                  padding: padding,
-                  child: child,
-                ),
               ),
-            ],
+            Expanded(
+              child: SingleChildScrollView(
+                primary: false,
+                padding: padding,
+                child: child,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (trailing) return content;
+    final progress = chrome?.sidebarProgress ?? 1.0;
+    final collapsed = chrome?.sidebarCollapsed ?? false;
+    return Visibility(
+      visible: progress > 0,
+      maintainState: true,
+      child: ClipRect(
+        child: Align(
+          alignment: Alignment.centerRight,
+          widthFactor: progress,
+          child: ExcludeFocus(
+            excluding: collapsed,
+            child: ExcludeSemantics(
+              excluding: collapsed,
+              child: IgnorePointer(ignoring: collapsed, child: content),
+            ),
           ),
         ),
       ),

@@ -248,6 +248,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_pas_tabler_icons:
+    dependency: "direct main"
+    description:
+      name: flutter_pas_tabler_icons
+      sha256: "082328a2a6ec3c0350ae5bbf2e0034c888ba25e5925a9133b1cea193d58b9d70"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.44.0+1"
   flutter_secure_storage:
     dependency: "direct main"
     description:

@@ -3,11 +3,13 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
+import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../services/desktop.dart';
+import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/workbench.dart';
 import 'model.dart';
@@ -627,12 +629,14 @@ class _EffectScreenState extends State<EffectScreen>
     List<Widget> children, {
     required double width,
     bool trailing = false,
+    double spacing = 0,
   }) => WorkbenchSidebar(
     title: title,
     width: width,
     trailing: trailing,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: spacing,
       children: children,
     ),
   );
@@ -646,87 +650,120 @@ class _EffectScreenState extends State<EffectScreen>
     ),
   );
 
+  Widget _sceneSection(String title, List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [SectionHeading(title), ...children],
+  );
+
+  Widget _backgroundControls() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      SelectField<String>(
+        label: '背景填充',
+        value: _scene.backgroundFit,
+        items: const {'cover': '等比铺满', 'contain': '完整显示', 'stretch': '拉伸填充'},
+        onChanged: (value) {
+          if (value == null) return;
+          _checkpoint();
+          setState(() => _scene.backgroundFit = value);
+        },
+      ),
+      SliderRow(
+        label: '背景缩放',
+        value: _scene.backgroundZoom,
+        min: 0.2,
+        max: 3,
+        step: 0.01,
+        displayed: _formatOutput('backgroundZoom', _scene.backgroundZoom),
+        onChanged: (value) {
+          _checkpoint();
+          setState(() => _scene.backgroundZoom = value);
+        },
+      ),
+      SliderRow(
+        label: '背景亮度',
+        value: _scene.backgroundBrightness,
+        min: 0.1,
+        max: 2,
+        step: 0.01,
+        displayed: _formatOutput(
+          'backgroundBrightness',
+          _scene.backgroundBrightness,
+        ),
+        onChanged: (value) {
+          _checkpoint();
+          setState(() => _scene.backgroundBrightness = value);
+        },
+      ),
+    ],
+  );
+
   Widget _leftPanel(double width) {
-    final s = _current;
-    return _sidebar('整体配置', [
-      PanelCard(
-        title: '场景背景',
-        children: [
-          SideButton('＋ 上传背景图片', onPressed: _pickBackground),
-          const SizedBox(height: 8),
-          _hint(_resources[_scene.background]?.name ?? '纯色画布 · 请选择现场照片作为背景'),
-          const SizedBox(height: 8),
+    final screen = _current;
+    final background = _resources[_scene.background];
+    final separator = Divider(height: 1, color: context.theme.colors.border);
+    final motionDuration = workbenchMotionDuration(context);
+    final imageControls = background == null
+        ? const SizedBox(width: double.infinity)
+        : _backgroundControls();
+    return _sidebar(
+      '整体配置',
+      [
+        _sceneSection('场景背景', [
           Row(
+            spacing: 8,
             children: [
               Expanded(
                 child: SideButton(
-                  '移除背景',
-                  onPressed: () {
+                  background == null ? '上传背景图片' : '更换背景图片',
+                  icon: TablerIcons.plus,
+                  onPressed: _pickBackground,
+                ),
+              ),
+              if (background != null)
+                AppIconButton(
+                  icon: TablerIcons.x,
+                  tooltip: '移除背景',
+                  onPress: () {
                     _checkpoint();
                     setState(() => _scene.background = null);
                   },
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ColorField(
-                  label: '底色',
-                  value: _scene.backgroundColor,
-                  onChanged: (color) {
-                    _checkpoint();
-                    setState(() => _scene.backgroundColor = color);
-                  },
-                ),
-              ),
             ],
           ),
-          SelectField<String>(
-            label: '背景填充',
-            value: _scene.backgroundFit,
-            items: const {
-              'cover': '等比铺满',
-              'contain': '完整显示',
-              'stretch': '拉伸填充',
-            },
-            onChanged: (v) {
-              if (v == null) return;
-              _checkpoint();
-              setState(() => _scene.backgroundFit = v);
-            },
-          ),
-          SliderRow(
-            label: '背景缩放',
-            value: _scene.backgroundZoom,
-            min: 0.2,
-            max: 3,
-            step: 0.01,
-            displayed: _formatOutput('backgroundZoom', _scene.backgroundZoom),
-            onChanged: (v) {
-              _checkpoint();
-              setState(() => _scene.backgroundZoom = v);
-            },
-          ),
-          SliderRow(
-            label: '背景亮度',
-            value: _scene.backgroundBrightness,
-            min: 0.1,
-            max: 2,
-            step: 0.01,
-            displayed: _formatOutput(
-              'backgroundBrightness',
-              _scene.backgroundBrightness,
+          if (background != null)
+            Text(
+              background.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.theme.typography.body.xs.copyWith(
+                color: context.theme.colors.mutedForeground,
+              ),
             ),
-            onChanged: (v) {
+          ColorField(
+            label: '底色',
+            value: _scene.backgroundColor,
+            onChanged: (color) {
               _checkpoint();
-              setState(() => _scene.backgroundBrightness = v);
+              setState(() => _scene.backgroundColor = color);
             },
           ),
-        ],
-      ),
-      PanelCard(
-        title: '画布尺寸',
-        children: [
+          if (motionDuration == Duration.zero)
+            imageControls
+          else
+            AnimatedSize(
+              duration: motionDuration,
+              curve: workbenchTransitionCurve,
+              alignment: Alignment.topCenter,
+              child: imageControls,
+            ),
+        ]),
+        separator,
+        _sceneSection('画布尺寸', [
           Row(
+            spacing: 8,
             children: [
               Expanded(
                 child: NumberField(
@@ -737,7 +774,6 @@ class _EffectScreenState extends State<EffectScreen>
                   max: 3840,
                 ),
               ),
-              const SizedBox(width: 8),
               Expanded(
                 child: NumberField(
                   label: '高 / px',
@@ -750,12 +786,9 @@ class _EffectScreenState extends State<EffectScreen>
             ],
           ),
           SideButton('应用画布尺寸', onPressed: _applyCanvasSize),
-          _hint('画布调整后按比例缩放现有屏体及标注'),
-        ],
-      ),
-      PanelCard(
-        title: '编辑选项',
-        children: [
+        ]),
+        separator,
+        _sceneSection('编辑选项', [
           CheckRow(
             label: '显示并编辑控制网格',
             value: _mesh,
@@ -766,34 +799,26 @@ class _EffectScreenState extends State<EffectScreen>
             value: _guides,
             onChanged: (v) => setState(() => _guides = v ?? false),
           ),
-          _hint('拖动屏体移动；拖动四角调整透视。开启网格后，可单独拖动网格节点。'),
-          SideButton('重置当前屏体变形', onPressed: s == null ? null : _resetShape),
-        ],
-      ),
-      PanelCard(
-        title: '操作提示',
-        children: [
-          _hint(
-            '点击画面选择屏体；右侧修改当前屏体。\n'
-            'Ctrl + Z 撤销，Ctrl + Y 重做。\n'
-            '选中屏体后按方向键微调，Shift 加速。\n'
-            'Delete 删除屏体，Esc 取消标注。',
+          SideButton(
+            '重置当前屏体变形',
+            onPressed: screen == null ? null : _resetShape,
           ),
-        ],
-      ),
-    ], width: width);
+        ]),
+      ],
+      width: width,
+      spacing: 16,
+    );
   }
 
   Widget _centerPanel() {
     final s = _current;
     return Expanded(
       child: Container(
-        color: context.theme.colors.muted,
+        color: WorkbenchColors.of(context).viewport,
         child: Column(
           children: [
             WorkbenchBar(
-              windowToolbar: true,
-              navigation: WorkbenchNavigation.whenSidebarCollapsed,
+              toolbar: WorkbenchToolbar.editor,
               child: InlineControls(
                 children: [
                   FButton(
@@ -802,7 +827,8 @@ class _EffectScreenState extends State<EffectScreen>
                     onPress: _history.isEmpty || _recording
                         ? null
                         : () => _restore(true),
-                    child: const Text('↶ 撤销', style: TextStyle(fontSize: 11)),
+                    prefix: const Icon(TablerIcons.arrow_back_up, size: 14),
+                    child: const Text('撤销', style: TextStyle(fontSize: 11)),
                   ),
                   FButton(
                     mainAxisSize: MainAxisSize.min,
@@ -810,7 +836,8 @@ class _EffectScreenState extends State<EffectScreen>
                     onPress: _future.isEmpty || _recording
                         ? null
                         : () => _restore(false),
-                    child: const Text('↷ 重做', style: TextStyle(fontSize: 11)),
+                    prefix: const Icon(TablerIcons.arrow_forward_up, size: 14),
+                    child: const Text('重做', style: TextStyle(fontSize: 11)),
                   ),
                   FButton(
                     mainAxisSize: MainAxisSize.min,
@@ -821,8 +848,14 @@ class _EffectScreenState extends State<EffectScreen>
                             _playing = !_playing;
                             _notify(_playing ? '已暂停预览' : '已恢复预览');
                           }),
+                    prefix: Icon(
+                      _playing
+                          ? TablerIcons.player_pause
+                          : TablerIcons.player_play,
+                      size: 14,
+                    ),
                     child: Text(
-                      _playing ? 'Ⅱ 暂停预览' : '▷ 播放预览',
+                      _playing ? '暂停预览' : '播放预览',
                       style: const TextStyle(fontSize: 11),
                     ),
                   ),
@@ -1019,7 +1052,8 @@ class _EffectScreenState extends State<EffectScreen>
               children: [
                 Expanded(
                   child: SideButton(
-                    '＋ 添加屏体',
+                    '添加屏体',
+                    icon: TablerIcons.plus,
                     onPressed: _scene.screens.length >= 8 ? null : _addScreen,
                   ),
                 ),
@@ -1212,7 +1246,11 @@ class _EffectScreenState extends State<EffectScreen>
                 ],
               ),
               if (hasMedia) ...[
-                SideButton('＋ 上传屏内素材', onPressed: _pickMedia),
+                SideButton(
+                  '上传屏内素材',
+                  icon: TablerIcons.plus,
+                  onPressed: _pickMedia,
+                ),
                 const SizedBox(height: 8),
                 _hint(_resources[s.resource]?.name ?? '尚未上传'),
                 SelectField<String>(
@@ -1362,7 +1400,7 @@ class _EffectScreenState extends State<EffectScreen>
                       variant: .ghost,
                       onPress: () => _fontStep(-2),
                       semanticsLabel: '减小字号',
-                      child: const Icon(FLucideIcons.minus),
+                      child: const Icon(TablerIcons.minus),
                     ),
                     Text(
                       _formatOutput('fontSizePercent', s.fontSizePercent),
@@ -1372,7 +1410,7 @@ class _EffectScreenState extends State<EffectScreen>
                       variant: .ghost,
                       onPress: () => _fontStep(2),
                       semanticsLabel: '增大字号',
-                      child: const Icon(FLucideIcons.plus),
+                      child: const Icon(TablerIcons.plus),
                     ),
                   ],
                 ),
@@ -1569,11 +1607,12 @@ class _EffectScreenState extends State<EffectScreen>
                     variant: _annotationMode == mode ? .secondary : .ghost,
                     onPress: () => setState(() => _annotationMode = mode),
 
+                    prefix: const Icon(TablerIcons.plus, size: 14),
                     child: Text(
                       {
-                        'horizontal': '＋ 横向',
-                        'vertical': '＋ 纵向',
-                        'free': '＋ 自由',
+                        'horizontal': '横向',
+                        'vertical': '纵向',
+                        'free': '自由',
                       }[mode]!,
                     ),
                   ),
@@ -1634,12 +1673,14 @@ class _EffectScreenState extends State<EffectScreen>
               onChanged: (v) => setState(() => _videoFormat = v ?? 'mp4'),
             ),
             SideButton(
-              '↓ 导出 PNG',
+              '导出 PNG',
+              icon: TablerIcons.download,
               onPressed: _recording || _pngBusy ? null : _exportPng,
               primary: true,
             ),
             SideButton(
-              '↓ 导出视频',
+              '导出视频',
+              icon: TablerIcons.download,
               onPressed: _recording ? null : _exportVideo,
               primary: true,
             ),

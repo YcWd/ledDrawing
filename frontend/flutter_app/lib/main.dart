@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
+import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 
 import 'widgets/controls.dart';
 import 'widgets/workbench.dart';
@@ -28,15 +29,16 @@ void main() {
 }
 
 enum _Tool {
-  drawing('绘图工具', FLucideIcons.draftingCompass),
-  video('视频工具', FLucideIcons.video),
-  quote('报价', FLucideIcons.receiptText),
-  settings('设置', FLucideIcons.settings);
+  drawing('绘图工具', TablerIcons.pencil, TablerIcons.pencil_filled),
+  video('视频工具', TablerIcons.video_plus, TablerIcons.video_plus_filled),
+  quote('报价', TablerIcons.receipt, TablerIcons.receipt_filled),
+  settings('设置', TablerIcons.settings);
 
-  const _Tool(this.label, this.icon);
+  const _Tool(this.label, this.icon, [this.selectedIcon]);
 
   final String label;
   final IconData icon;
+  final IconData? selectedIcon;
 }
 
 class LedApp extends StatefulWidget {
@@ -46,16 +48,38 @@ class LedApp extends StatefulWidget {
   State<LedApp> createState() => _LedAppState();
 }
 
-class _LedAppState extends State<LedApp> {
+class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   static const _desktopChannel = MethodChannel('led_structure_studio/desktop');
-  static final _lightMaterialTheme = appLightTheme
-      .toApproximateMaterialTheme()
-      .copyWith(scaffoldBackgroundColor: WorkbenchColors.light.shell);
-  static final _darkMaterialTheme = appDarkTheme
-      .toApproximateMaterialTheme()
-      .copyWith(scaffoldBackgroundColor: WorkbenchColors.dark.shell);
+  static const _toolRailWidth = 52.0;
+  static final _lightMaterialTheme = _materialTheme(
+    appLightTheme,
+    WorkbenchColors.light,
+  );
+  static final _flatMaterialTheme = _materialTheme(
+    flatWorkbenchTheme,
+    WorkbenchColors.flat,
+  );
+  static final _darkMaterialTheme = _materialTheme(
+    appDarkTheme,
+    WorkbenchColors.dark,
+  );
+
+  static ThemeData _materialTheme(FThemeData theme, WorkbenchColors colors) =>
+      theme.toApproximateMaterialTheme().copyWith(
+        scaffoldBackgroundColor: colors.shell,
+        extensions: [colors],
+      );
 
   final _appearance = ValueNotifier(ThemeMode.system);
+  late final _toolTransition = AnimationController(
+    vsync: this,
+    duration: workbenchTransitionDuration,
+    value: 1,
+  );
+  late final _toolOpacity = Tween(
+    begin: .65,
+    end: 1.0,
+  ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_toolTransition);
   final _appearancePreferences = const AppearancePreferences();
   Future<void> _appearanceWrites = Future<void>.value();
   bool _appearanceChanged = false;
@@ -63,6 +87,7 @@ class _LedAppState extends State<LedApp> {
   int _toolHistoryIndex = 0;
   bool _sidebarCollapsed = false;
   _Tool get _tool => _toolHistory[_toolHistoryIndex];
+  bool get _useFlatWorkspace => _sidebarCollapsed && _tool != _Tool.settings;
   _Tool _previousTool = _Tool.drawing;
   bool _restoringAccount = false;
   bool _accountUnavailable = false;
@@ -101,6 +126,7 @@ class _LedAppState extends State<LedApp> {
   @override
   void dispose() {
     if (Platform.isMacOS) _desktopChannel.setMethodCallHandler(null);
+    _toolTransition.dispose();
     _appearance.dispose();
     _timer?.cancel();
     _updateTimer?.cancel();
@@ -117,6 +143,7 @@ class _LedAppState extends State<LedApp> {
       _toolHistory.add(tool);
       _toolHistoryIndex++;
     });
+    _animateToolSwitch();
     _readAccountForSettings();
   }
 
@@ -127,7 +154,16 @@ class _LedAppState extends State<LedApp> {
       if (_toolHistory[index] == _Tool.settings) _previousTool = _tool;
       _toolHistoryIndex = index;
     });
+    _animateToolSwitch();
     _readAccountForSettings();
+  }
+
+  void _animateToolSwitch() {
+    if (workbenchMotionDuration(context) == Duration.zero) {
+      _toolTransition.value = 1;
+    } else {
+      _toolTransition.forward(from: 0);
+    }
   }
 
   Future<void> _restoreAppearance() async {
@@ -361,7 +397,12 @@ class _LedAppState extends State<LedApp> {
   }
 
   Widget _windowButton(IconData icon, String tooltip, VoidCallback onPressed) {
-    return AppIconButton(onPress: onPressed, tooltip: tooltip, icon: icon);
+    return AppIconButton(
+      onPress: onPressed,
+      tooltip: tooltip,
+      icon: icon,
+      size: .sm,
+    );
   }
 
   Widget _windowButtons() {
@@ -369,68 +410,172 @@ class _LedAppState extends State<LedApp> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _windowButton(Icons.remove, '最小化', window.minimize),
+        _windowButton(TablerIcons.minus, '最小化', window.minimize),
         _windowButton(
-          _maximized ? Icons.filter_none : Icons.crop_square,
+          _maximized ? TablerIcons.squares : TablerIcons.square,
           _maximized ? '还原' : '最大化',
           window.toggleMaximize,
         ),
-        _windowButton(Icons.close, '关闭', window.close),
+        _windowButton(TablerIcons.x, '关闭', window.close),
       ],
     );
   }
 
   Widget _toolRail(BuildContext context) {
     final colors = context.theme.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: WorkbenchColors.of(context).rail,
-        border: Border(right: BorderSide(color: colors.border)),
-      ),
+    return ColoredBox(
+      color: WorkbenchColors.of(context).shell,
       child: SizedBox(
-        width: 56,
+        width: _toolRailWidth,
         child: Padding(
-          padding: const EdgeInsets.only(
-            top: WorkbenchSidebar.logoTop,
-            bottom: 12,
-          ),
-          child: Column(
-            spacing: 8,
-            children: [
-              Image.asset(
-                'assets/images/app-icon.png',
-                width: WorkbenchSidebar.logoSize,
-                height: WorkbenchSidebar.logoSize,
-                semanticLabel: 'LED 钢结构绘图工具',
+          padding: const EdgeInsets.only(top: WorkbenchTitleBar.height),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(right: BorderSide(color: colors.border)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 12),
+              child: Column(
+                spacing: 4,
+                children: [
+                  for (final tool in _Tool.values) ...[
+                    if (tool == _Tool.settings) const Spacer(),
+                    AppIconButton(
+                      icon: _tool == tool
+                          ? tool.selectedIcon ?? tool.icon
+                          : tool.icon,
+                      tooltip: tool.label,
+                      size: tool.selectedIcon == null ? .md : .lg,
+                      iconSize: tool.selectedIcon == null ? null : 24,
+                      selected: _tool == tool,
+                      onPress: () => _switch(tool),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 4),
-              for (final tool in _Tool.values) ...[
-                if (tool == _Tool.settings) const Spacer(),
-                AppIconButton(
-                  icon: tool.icon,
-                  tooltip: tool.label,
-                  selected: _tool == tool,
-                  onPress: () => _switch(tool),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  Widget _buildWorkspace(BuildContext context, BoxConstraints constraints) {
+    final availableWidth = constraints.maxWidth - _toolRailWidth;
+    final sidebarWidth = switch (_tool) {
+      _Tool.video => WorkbenchSidebar.widthFor(availableWidth),
+      _Tool.drawing when WorkbenchSidebar.canSplit(availableWidth) =>
+        WorkbenchSidebar.widthFor(availableWidth),
+      _Tool.quote when WorkbenchSidebar.canSplit(availableWidth) =>
+        WorkbenchSidebar.widthFor(availableWidth, wide: true),
+      _ => 0.0,
+    };
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: _sidebarCollapsed ? 0 : 1),
+      duration: workbenchMotionDuration(context),
+      curve: workbenchTransitionCurve,
+      builder: (context, sidebarProgress, child) => WorkbenchChrome(
+        railWidth: _toolRailWidth,
+        sidebarWidth: sidebarWidth,
+        sidebarProgress: sidebarProgress,
+        windowButtons: Platform.isWindows ? _windowButtons() : null,
+        sidebarCollapsed: _sidebarCollapsed,
+        onToggleSidebar: () =>
+            setState(() => _sidebarCollapsed = !_sidebarCollapsed),
+        onBack: _toolHistoryIndex > 0 ? () => _moveInHistory(-1) : null,
+        onForward: _toolHistoryIndex < _toolHistory.length - 1
+            ? () => _moveInHistory(1)
+            : null,
+        child: child!,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _toolRail(context),
+              Expanded(
+                child: FadeTransition(
+                  opacity: _toolOpacity,
+                  child: IndexedStack(
+                    index: _tool.index,
+                    children: [
+                      ExcludeFocus(
+                        excluding: _tool != _Tool.drawing,
+                        child: DrawingScreen(key: _drawingKey, cloud: _cloud),
+                      ),
+                      ExcludeFocus(
+                        excluding: _tool != _Tool.video,
+                        child: EffectScreen(active: _tool == _Tool.video),
+                      ),
+                      ExcludeFocus(
+                        excluding: _tool != _Tool.quote,
+                        child: QuoteScreen(
+                          active: _tool == _Tool.quote,
+                          cloud: _cloud,
+                          drawing: () =>
+                              _drawingKey.currentState!.quoteDrawing(),
+                          openAccount: () =>
+                              _drawingKey.currentState!.showCloudProjects(),
+                        ),
+                      ),
+                      ExcludeFocus(
+                        excluding: _tool != _Tool.settings,
+                        child: SettingsScreen(
+                          appearance: _appearance,
+                          onAppearanceChanged: _changeAppearance,
+                          account: _accountLabel,
+                          version: kAppVersion,
+                          checkingUpdate: _checkingUpdate,
+                          downloadProgress: _downloadProgress,
+                          onCheckUpdate: () => _checkUpdate(),
+                          onBack: _closeSettings,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Positioned(
+            left: 0,
+            top: 0,
+            right: 0,
+            height: WorkbenchTitleBar.height,
+            child: WorkbenchTitleBar(),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final flatWorkspace = _useFlatWorkspace;
+    final themeMode = flatWorkspace ? ThemeMode.light : _appearance.value;
+    final motionDuration = workbenchMotionDuration(context);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       navigatorKey: _navigatorKey,
-      theme: _lightMaterialTheme,
+      theme: flatWorkspace ? _flatMaterialTheme : _lightMaterialTheme,
       darkTheme: _darkMaterialTheme,
-      themeMode: _appearance.value,
+      themeMode: themeMode,
+      themeAnimationDuration: motionDuration,
+      themeAnimationCurve: workbenchTransitionCurve,
       localizationsDelegates: FLocalizations.localizationsDelegates,
       builder: (context, child) => FTheme(
-        data: Theme.of(context).brightness == Brightness.dark
+        motion: FThemeMotion(
+          duration: motionDuration,
+          curve: workbenchTransitionCurve,
+        ),
+        data: flatWorkspace
+            ? flatWorkbenchTheme
+            : (themeMode == ThemeMode.dark ||
+                  (themeMode == ThemeMode.system &&
+                      MediaQuery.platformBrightnessOf(context) ==
+                          Brightness.dark))
             ? appDarkTheme
             : appLightTheme,
         child: FToaster(
@@ -449,62 +594,7 @@ class _LedAppState extends State<LedApp> {
           ),
         ),
       ),
-      home: Scaffold(
-        body: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Builder(builder: _toolRail),
-            Expanded(
-              child: WorkbenchChrome(
-                windowButtons: Platform.isWindows ? _windowButtons() : null,
-                sidebarCollapsed: _sidebarCollapsed,
-                onToggleSidebar: () =>
-                    setState(() => _sidebarCollapsed = !_sidebarCollapsed),
-                onBack: _toolHistoryIndex > 0 ? () => _moveInHistory(-1) : null,
-                onForward: _toolHistoryIndex < _toolHistory.length - 1
-                    ? () => _moveInHistory(1)
-                    : null,
-                child: IndexedStack(
-                  index: _tool.index,
-                  children: [
-                    ExcludeFocus(
-                      excluding: _tool != _Tool.drawing,
-                      child: DrawingScreen(key: _drawingKey, cloud: _cloud),
-                    ),
-                    ExcludeFocus(
-                      excluding: _tool != _Tool.video,
-                      child: EffectScreen(active: _tool == _Tool.video),
-                    ),
-                    ExcludeFocus(
-                      excluding: _tool != _Tool.quote,
-                      child: QuoteScreen(
-                        active: _tool == _Tool.quote,
-                        cloud: _cloud,
-                        drawing: () => _drawingKey.currentState!.quoteDrawing(),
-                        openAccount: () =>
-                            _drawingKey.currentState!.showCloudProjects(),
-                      ),
-                    ),
-                    ExcludeFocus(
-                      excluding: _tool != _Tool.settings,
-                      child: SettingsScreen(
-                        appearance: _appearance,
-                        onAppearanceChanged: _changeAppearance,
-                        account: _accountLabel,
-                        version: kAppVersion,
-                        checkingUpdate: _checkingUpdate,
-                        downloadProgress: _downloadProgress,
-                        onCheckUpdate: () => _checkUpdate(),
-                        onBack: _closeSettings,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      home: Scaffold(body: LayoutBuilder(builder: _buildWorkspace)),
     );
   }
 }

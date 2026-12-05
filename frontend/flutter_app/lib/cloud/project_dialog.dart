@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
+import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 
 import '../widgets/controls.dart';
 
@@ -271,7 +272,7 @@ class _ProjectDialogState extends State<ProjectDialog> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      suffix: const Icon(FLucideIcons.folderOpen),
+                      suffix: const Icon(TablerIcons.folder_open),
                       enabled: !_busy,
                       onPress: _busy ? null : () => _open(project),
                     ),

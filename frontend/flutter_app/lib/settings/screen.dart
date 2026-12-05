@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:forui/forui.dart';
+import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/controls.dart';
@@ -33,13 +34,12 @@ class SettingsScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         WorkbenchBar(
-          windowToolbar: true,
-          navigation: WorkbenchNavigation.always,
+          toolbar: WorkbenchToolbar.workspace,
           child: Row(
             spacing: 8,
             children: [
               AppIconButton(
-                icon: FLucideIcons.arrowLeft,
+                icon: TablerIcons.arrow_left,
                 tooltip: '返回工作台',
                 onPress: onBack,
               ),

@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
+import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
+
+import '../theme.dart';
 
 Future<T?> showAppDialog<T>({
   required BuildContext context,
@@ -389,12 +392,16 @@ class AppIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPress,
     this.selected,
+    this.size = .md,
+    this.iconSize,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPress;
   final bool? selected;
+  final FButtonSizeVariant size;
+  final double? iconSize;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -402,16 +409,24 @@ class AppIconButton extends StatelessWidget {
     child: Tooltip(
       message: tooltip,
       child: FButton.icon(
+        size: size,
         variant: selected == true ? .secondary : .ghost,
         onPress: onPress,
-        child: Icon(
-          icon,
-          semanticLabel: tooltip,
-          color: selected == null || onPress == null
-              ? null
-              : selected == true
-              ? context.theme.colors.primary
-              : context.theme.colors.mutedForeground,
+        semanticsLabel: tooltip,
+        child: AnimatedSwitcher(
+          duration: workbenchMotionDuration(context),
+          switchInCurve: workbenchTransitionCurve,
+          switchOutCurve: workbenchTransitionCurve,
+          child: Icon(
+            icon,
+            key: ValueKey(icon),
+            size: iconSize,
+            color: selected == null || onPress == null
+                ? null
+                : selected == true
+                ? context.theme.colors.primary
+                : context.theme.colors.mutedForeground,
+          ),
         ),
       ),
     ),
@@ -510,6 +525,7 @@ class SideButton extends StatelessWidget {
   const SideButton(
     this.label, {
     super.key,
+    this.icon,
     this.onPressed,
     this.primary = false,
     this.destructive = false,
@@ -517,6 +533,7 @@ class SideButton extends StatelessWidget {
   });
 
   final String label;
+  final IconData? icon;
   final VoidCallback? onPressed;
   final bool primary;
   final bool destructive;
@@ -527,6 +544,7 @@ class SideButton extends StatelessWidget {
     onPress: onPressed,
     mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
     variant: destructive ? .destructive : (primary ? .primary : .outline),
+    prefix: icon == null ? null : Icon(icon, size: 14),
     child: Flexible(child: Text(label, textAlign: TextAlign.center)),
   );
 }
@@ -563,7 +581,7 @@ class ColorField extends StatelessWidget {
         );
         if (color != null) onChanged(color);
       },
-      prefix: Icon(Icons.square, color: value),
+      prefix: Icon(TablerIcons.square_filled, color: value),
       child: Flexible(
         child: Text(
           '#${value.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
@@ -623,7 +641,7 @@ class _ColorPickerState extends State<ColorPicker> {
               onPress: () => setState(() => _argb = c.toARGB32()),
               variant: _argb == c.toARGB32() ? .secondary : .outline,
               child: Icon(
-                Icons.square,
+                TablerIcons.square_filled,
                 color: c,
                 semanticLabel: c.toARGB32().toRadixString(16),
               ),
