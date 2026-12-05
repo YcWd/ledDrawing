@@ -733,15 +733,6 @@ class _EffectScreenState extends State<EffectScreen>
                 ),
             ],
           ),
-          if (background != null)
-            Text(
-              background.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.theme.typography.body.xs.copyWith(
-                color: context.theme.colors.mutedForeground,
-              ),
-            ),
           ColorField(
             label: '底色',
             value: _scene.backgroundColor,
@@ -918,15 +909,17 @@ class _EffectScreenState extends State<EffectScreen>
                                   time: _time,
                                 ),
                               ),
-                              CustomPaint(
-                                size: Size(stageWidth, stageHeight),
-                                foregroundPainter: _OverlayPainter(
-                                  scene: _scene,
-                                  selected: _guides ? _selected : null,
-                                  mesh: _mesh,
-                                  draft: _drag?.annotation,
-                                  handles: _computeHandles(),
-                                  time: _time,
+                              ClipRect(
+                                child: CustomPaint(
+                                  size: Size(stageWidth, stageHeight),
+                                  foregroundPainter: _OverlayPainter(
+                                    scene: _scene,
+                                    selected: _guides ? _selected : null,
+                                    mesh: _mesh,
+                                    draft: _drag?.annotation,
+                                    handles: _computeHandles(),
+                                    time: _time,
+                                  ),
                                 ),
                               ),
                             ],

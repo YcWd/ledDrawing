@@ -154,14 +154,16 @@ void renderScene(
 }) {
   canvas.save();
   canvas.scale(width / scene.width, height / scene.height);
-  canvas.drawRect(ui.Rect.fromLTWH(0, 0, scene.width, scene.height), ui.Paint()..color = scene.backgroundColor);
+  final bounds = ui.Rect.fromLTWH(0, 0, scene.width, scene.height);
+  canvas.clipRect(bounds, doAntiAlias: false);
+  canvas.drawRect(bounds, ui.Paint()..color = scene.backgroundColor);
   final bg = resources[scene.background ?? -1];
   if (bg != null) {
     final image = bg.frameAt(time);
     if (image != null) {
       canvas.save();
       _fitMedia(canvas, image, scene.width, scene.height, scene.backgroundFit, scene.backgroundZoom);
-      _brightness(canvas, ui.Rect.fromLTWH(0, 0, scene.width, scene.height), scene.backgroundBrightness);
+      _brightness(canvas, bounds, scene.backgroundBrightness);
       canvas.restore();
     }
   }
