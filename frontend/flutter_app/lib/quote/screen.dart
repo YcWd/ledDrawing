@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
@@ -11,10 +12,12 @@ import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 
 import '../theme.dart';
 import '../widgets/controls.dart';
+import '../widgets/record_list.dart';
 import '../widgets/workbench.dart';
 
 import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
+import '../services/record_storage.dart';
 import 'receiver_diagram.dart';
 import 'report.dart';
 
@@ -72,11 +75,16 @@ class _QuoteScreenState extends State<QuoteScreen> {
     'power220v': '220 V 三芯线',
   };
   static const controls = {'sync': '同步', 'async': '异步', 'dual': '双模'};
+  static const _defaultWidth = '3.2';
+  static const _defaultHeight = '1.6';
   final _reportKey = GlobalKey();
+  final _screenSettingsKey = GlobalKey();
   final _horizontal = ScrollController();
   DateTime? _generatedAt;
-  final _width = TextEditingController(text: '3.2');
-  final _height = TextEditingController(text: '1.6');
+  DateTime? _quoteDate;
+  bool _renderingImage = false;
+  final _width = TextEditingController(text: _defaultWidth);
+  final _height = TextEditingController(text: _defaultHeight);
   final _markup = TextEditingController();
   final _validity = TextEditingController();
   static const _serviceDefinitions = [
@@ -102,7 +110,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
       id: List.generate(3, (_) => TextEditingController()),
   };
   final _tax = TextEditingController(text: '0');
-  final _name = TextEditingController(text: 'LED 屏报价');
+  static const _defaultTitle = 'LED显示屏报价表';
+  final _name = TextEditingController(text: _defaultTitle);
   final _contact = TextEditingController();
   final _phone = TextEditingController();
   final _overrides = <String, int>{};
@@ -116,6 +125,12 @@ class _QuoteScreenState extends State<QuoteScreen> {
   _Json? _submitted;
   _Json? _saved;
   _Json? _saveBody;
+  ({String id, String? revision})? _editingQuote;
+  List<_Json> _history = [];
+  String? _selectedHistoryId;
+  bool _newQuoteSelected = false;
+  bool _historyFailed = false;
+  int _historyRequest = 0;
   String? _requestKey;
   String? _type;
   String? _brand;
@@ -129,9 +144,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
   String? _drawingOwner;
   String? _resultOwner;
   String? _accountOwner;
-  String? _notice;
   bool _loading = false;
   bool _working = false;
+  bool _attemptedSessionRestore = false;
+  bool _formEdited = false;
   int _revision = 0;
 
   CloudProjects get _cloud => widget.cloud;
@@ -150,13 +166,20 @@ class _QuoteScreenState extends State<QuoteScreen> {
   void initState() {
     super.initState();
     _accountOwner = _cloud.userId;
-    if (widget.active) _scheduleLoad();
+    if (widget.active) {
+      _scheduleLoad();
+      _scheduleHistory();
+    }
   }
 
   @override
   void didUpdateWidget(covariant QuoteScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final ownerChanged = _accountOwner != _cloud.userId;
     _syncAccount();
+    if (widget.active && (ownerChanged || !oldWidget.active)) {
+      _scheduleHistory();
+    }
     if (widget.active && !oldWidget.active) {
       if (_catalog == null) _scheduleLoad();
     }
@@ -195,11 +218,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
     _saved = null;
     _saveBody = null;
     _requestKey = null;
-    _notice = null;
   }
 
   void _edit(VoidCallback change) => setState(() {
     change();
+    _formEdited = true;
     _invalidate();
   });
 
@@ -209,6 +232,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
       '目录或价格已更新，请刷新目录并重新生成。',
     CloudError(code: 'PRICE_FORBIDDEN') => '当前账号没有报价权限。',
     CloudError(code: 'DRAWING_MODULE_MISMATCH') => '所选规格与绘图模组尺寸不匹配。',
+    CloudError(code: 'QUOTE_NOT_FOUND') => '报价记录已不存在，请重新选择记录。',
+    CloudError(code: 'QUOTE_VERSION_CONFLICT') => '报价已在别处更新，请重新打开记录后编辑。',
+    CloudError(code: 'INVALID_QUOTE_DATE') => '请选择有效的报价日期。',
     CloudError(code: 'QUOTE_NOT_READY') => '报价尚未生成完整金额，无法保存。',
     CloudError(code: 'INVALID_DIMENSION') => '尺寸格式无效，请输入正数毫米值。',
     CloudError(code: 'VARIANT_UNAVAILABLE') => '该规格已停用或不适用，请重新选择。',
@@ -220,12 +246,26 @@ class _QuoteScreenState extends State<QuoteScreen> {
     _ => '操作失败，请检查输入后重试。',
   };
 
+  void _showNotice(String message, {bool error = false}) {
+    showFToast(
+      context: context,
+      title: Text(message),
+      variant: error ? .destructive : .primary,
+      alignment: FToastAlignment.topRight,
+      duration: const Duration(seconds: 5),
+      suffixBuilder: (context, entry) => AppIconButton(
+        icon: TablerIcons.x,
+        tooltip: '关闭提示',
+        onPress: entry.dismiss,
+        size: .sm,
+        iconSize: 16,
+      ),
+    );
+  }
+
   Future<void> _loadCatalog() async {
     if (_loading || _working) return;
-    setState(() {
-      _loading = true;
-      _notice = null;
-    });
+    setState(() => _loading = true);
     final previousCatalog = _catalog?['catalogVersion'];
     try {
       final catalog = await _cloud.quoteJson(
@@ -256,7 +296,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
         _invalidate();
       });
     } on Object catch (error) {
-      if (mounted) setState(() => _notice = _error(error));
+      if (mounted) _showNotice(_error(error), error: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -306,10 +346,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
         if (_sku == null) _findDrawingType();
       });
       if (_sku == null) {
-        setState(() => _notice = '目录没有匹配的模组。请选择规格，或使用手输尺寸。');
+        _showNotice('目录没有匹配的模组。请选择规格，或使用手输尺寸。');
       }
     } on Object {
-      setState(() => _notice = '请先修正绘图工具中的排布或电源参数。');
+      _showNotice('请先修正绘图工具中的排布或电源参数。', error: true);
     }
   }
 
@@ -447,7 +487,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
       },
       'equipmentSkus': Map.of(_equipmentSkus),
       'accessories': Map.of(_accessories),
-      if (_validity.text.trim().isNotEmpty) 'validityDays': _validityDays(),
+      if (_validity.text.trim().isNotEmpty)
+        'validityDays': _validityDays(_validity.text),
       'customItems': [
         ..._serviceInput(),
         for (final row in _custom) Map.of(row),
@@ -456,25 +497,482 @@ class _QuoteScreenState extends State<QuoteScreen> {
     };
   }
 
-  Future<void> _run(Future<void> Function(int revision) operation) async {
+  Future<void> _run(
+    Future<void> Function(int revision) operation, {
+    bool restoreSession = false,
+  }) async {
     if (_working) return;
-    final revision = _revision;
-    setState(() {
-      _working = true;
-      _notice = null;
-    });
+    var revision = _revision;
+    setState(() => _working = true);
     try {
+      if (restoreSession) {
+        await _restoreQuoteSession();
+        if (!mounted) return;
+        if (_accountOwner != _cloud.userId) {
+          setState(_syncAccount);
+          _scheduleHistory();
+        }
+        revision = _revision;
+      }
       await operation(revision);
     } on Object catch (error) {
       if (mounted && revision == _revision)
-        setState(() => _notice = _error(error));
+        _showNotice(_error(error), error: true);
     } finally {
       if (mounted) setState(() => _working = false);
     }
   }
 
-  Future<void> _preview() => _run((revision) async {
-    await _cloud.restore();
+  Future<void> _newQuote() async {
+    if (_working || _loading) return;
+    if (_saved == null && (_formEdited || _result != null)) {
+      final owner = _cloud.userId;
+      final confirmed = await showAppDialog<bool>(
+        context: context,
+        builder: (dialog) => AppDialog(
+          title: const Text('新建报价单？'),
+          content: const Text('当前报价单中未保存的改动将丢失。'),
+          actions: [
+            FButton(
+              variant: .outline,
+              onPress: () => Navigator.pop(dialog, false),
+              child: const Text('取消'),
+            ),
+            FButton(
+              variant: .destructive,
+              onPress: () => Navigator.pop(dialog, true),
+              child: const Text('新建'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted || owner != _cloud.userId) return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _editingQuote = null;
+      _selectedHistoryId = null;
+      _newQuoteSelected = true;
+      _drawing = null;
+      _drawingOwner = null;
+      _resultOwner = null;
+      _quoteDate = null;
+      _formEdited = false;
+      _width.text = _defaultWidth;
+      _height.text = _defaultHeight;
+      _name.text = _defaultTitle;
+      _contact.clear();
+      _phone.clear();
+      _tax.text = _percent(_defaults['taxBps'] as int? ?? 0);
+      _markup.clear();
+      _validity.clear();
+      for (final field in _services.values.expand((fields) => fields)) {
+        field.clear();
+      }
+      _custom.clear();
+      _overrides.clear();
+      _equipmentItemIds.clear();
+      _equipmentSkus.clear();
+      _equipmentChoices.clear();
+      _accessories.clear();
+      _type = _defaults['typeId'] as String?;
+      _brand = null;
+      _model = null;
+      _sku = null;
+      _controlMode = _defaults['controlMode'] as String?;
+      _controlBrand = null;
+      _powerBrand = null;
+      _loadTier = _defaults['loadTier'] as int?;
+      _matchModule();
+      _invalidate();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_screenSettingsKey.currentContext case final settings?) {
+        unawaited(
+          Scrollable.ensureVisible(
+            settings,
+            duration: workbenchMotionDuration(settings),
+            curve: workbenchTransitionCurve,
+          ),
+        );
+      }
+    });
+  }
+
+  void _scheduleHistory() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.active) unawaited(_loadHistory(force: false));
+    });
+  }
+
+  _Json? _localQuoteDraft;
+  bool _refreshingHistory = false;
+
+  RecordStorage _quoteStorage(String owner) =>
+      RecordStorage(owner, 'quote-${CloudProjects.quoteChannel}');
+
+  Future<void> _retryQuoteDraft() => _run((_) async {
+    final owner = _cloud.userId;
+    final draft = _localQuoteDraft;
+    if (owner == null || draft == null) return;
+    await _cloud.quoteJson(
+      draft['path'] as String,
+      body: draft['body'] as _Json,
+      requireSession: true,
+      idempotencyKey: draft['key'] as String,
+    );
+    await _quoteStorage(owner).write('draft', {});
+    if (!mounted || owner != _cloud.userId) return;
+    setState(() => _localQuoteDraft = null);
+    _showNotice('报价已保存');
+    await _loadHistory();
+  });
+
+  Future<void> _loadHistory({bool force = true}) async {
+    final owner = _cloud.userId;
+    if (owner == null || (!force && _refreshingHistory)) return;
+    _refreshingHistory = true;
+    final request = ++_historyRequest;
+    final storage = RecordStorage(owner, 'quote-${CloudProjects.quoteChannel}');
+    bool current() =>
+        mounted && owner == _cloud.userId && request == _historyRequest;
+    void show(List<_Json> history) {
+      if (!current()) return;
+      setState(() {
+        if (!_newQuoteSelected &&
+            !history.any((row) => row['id'] == _selectedHistoryId)) {
+          _selectedHistoryId = history.firstOrNull?['id'] as String?;
+        }
+        _history = history;
+        _historyFailed = false;
+      });
+    }
+
+    try {
+      if (!force) {
+        final cache = await storage.read('history');
+        final draft = await storage.read('draft');
+        if (!current()) return;
+        if (draft?.isNotEmpty == true) setState(() => _localQuoteDraft = draft);
+        if (cache != null && _history.isEmpty) show(_rows(cache['rows']));
+        if (RecordStorage.fresh(cache)) return;
+      }
+      final data = await _cloud.quoteJson('quotes', requireSession: true);
+      if (!current()) return;
+      final history = _rows(data['quotes']);
+      show(history);
+      unawaited(_cacheHistory(owner));
+    } on Exception {
+      if (current()) setState(() => _historyFailed = _history.isEmpty);
+    } finally {
+      if (request == _historyRequest) _refreshingHistory = false;
+    }
+  }
+
+  Future<void> _cacheHistory(String owner) =>
+      RecordStorage(owner, 'quote-${CloudProjects.quoteChannel}').write(
+        'history',
+        {
+          'time': DateTime.now().millisecondsSinceEpoch,
+          'rows': [..._history],
+        },
+      );
+
+  Future<void> _openHistory(_Json record) async {
+    final owner = _cloud.userId;
+    _Json? loaded;
+    await _run((_) async {
+      final data = await _cloud.quoteJson(
+        "quotes/${record['id']}",
+        requireSession: true,
+      );
+      loaded = data['quote'] as _Json;
+    });
+    if (!mounted || owner != _cloud.userId || loaded == null) return;
+    final snapshot = loaded!;
+    setState(() {
+      _newQuoteSelected = false;
+      _selectedHistoryId = record['id'] as String;
+    });
+    final edit = await showAppDialog<bool>(
+      context: context,
+      builder: (dialog) => AppDialog(
+        title: Text(snapshot['name'] as String),
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 1120),
+        content: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: constraints.maxWidth.clamp(QuoteReport.minWidth, 1080),
+              child: _report(snapshot: snapshot),
+            ),
+          ),
+        ),
+        actions: [
+          FButton(
+            variant: .outline,
+            onPress: _catalog == null || _loading
+                ? null
+                : () => Navigator.pop(dialog, true),
+            child: const Text('编辑'),
+          ),
+          FButton(
+            onPress: () async {
+              try {
+                final bytes = await _cloud.exportQuote(
+                  snapshot['id'] as String,
+                );
+                if (!dialog.mounted || owner != _cloud.userId) return;
+                final path = await widget.saveExcel(
+                  _quoteFileName(snapshot['name'] as String),
+                  bytes,
+                );
+                if (mounted && dialog.mounted && path != null) {
+                  _showNotice('Excel 已导出');
+                }
+              } on Object catch (error) {
+                if (mounted && dialog.mounted) {
+                  _showNotice(_error(error), error: true);
+                }
+              }
+            },
+            child: const Text('导出 Excel'),
+          ),
+        ],
+      ),
+    );
+    if (edit == true && mounted && owner == _cloud.userId) {
+      await _refillHistory(snapshot, owner);
+    }
+  }
+
+  Future<void> _refillHistory(_Json snapshot, String? owner) async {
+    if (_formEdited || _result != null) {
+      final replace = await showAppDialog<bool>(
+        context: context,
+        builder: (dialog) => AppDialog(
+          title: const Text('替换当前表单？'),
+          content: const Text('编辑这条报价记录会用记录中的数据替换当前表单。'),
+          actions: [
+            FButton(
+              variant: .outline,
+              onPress: () => Navigator.pop(dialog, false),
+              child: const Text('取消'),
+            ),
+            FButton(
+              onPress: () => Navigator.pop(dialog, true),
+              child: const Text('替换并编辑'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true) return;
+    }
+    if (!mounted || owner != _cloud.userId || _catalog == null) return;
+    final input = snapshot['input'] as _Json;
+    final result = snapshot['result'] as _Json;
+    final layout = input['layout'] as _Json;
+    final screen = result['screen'] as _Json;
+    final savedSku = input['moduleSku'];
+    final model = _rows(_catalog?['models'])
+        .where(
+          (row) =>
+              _rows(row['variants'])
+                  .any((variant) => variant['sku'] == savedSku),
+        )
+        .firstOrNull;
+    final locked = layout['mode'] == 'locked_grid';
+    final equipmentSkus = (input['equipmentSkus'] as _Json?) ?? {};
+    final equipmentChoices = (input['equipmentChoices'] as _Json?) ?? {};
+    final equipmentItems = {
+      for (final item in _rows(_catalog?['options']))
+        if (_rows(item['variants'])
+            .any((variant) => variant['sku'] == equipmentSkus[item['kind']]))
+          item['kind'] as String: item['id'] as String,
+    };
+    final custom = _rows(input['customItems']);
+    String metres(Object? millimetres) {
+      final value = double.tryParse('$millimetres');
+      return value == null ? '' : _decimal(value / 1000, 9);
+    }
+
+    _edit(() {
+      _editingQuote = (
+        id: snapshot['id'] as String,
+        revision: snapshot['revision'] as String?,
+      );
+      _drawing = locked
+          ? (
+              layout: Map.of(layout),
+              power: (input['drawingPower'] as _Json?) ?? {},
+              projectId: snapshot['projectId'] as String?,
+            )
+          : null;
+      _drawingOwner = locked ? owner : null;
+      _width.text = metres(layout['widthMm'] ?? screen['widthMm']);
+      _height.text = metres(layout['heightMm'] ?? screen['heightMm']);
+      _type = model?['typeId'] as String? ?? _defaults['typeId'] as String?;
+      _brand = null;
+      _model = model?['id'] as String?;
+      _sku = model == null ? null : savedSku as String;
+      _controlMode =
+          (input['controlMode'] ?? _defaults['controlMode']) as String?;
+      _controlBrand = input['controlBrandId'] as String?;
+      _powerBrand = input['powerBrandId'] as String?;
+      _loadTier = (input['loadTier'] ?? _defaults['loadTier']) as int?;
+      _equipmentItemIds
+        ..clear()
+        ..addAll(equipmentItems);
+      _equipmentSkus
+        ..clear()
+        ..addAll({
+          for (final kind in equipmentItems.keys)
+            kind: equipmentSkus[kind] as String,
+        });
+      _equipmentChoices
+        ..clear()
+        ..addAll({
+          for (final entry in equipmentChoices.entries)
+            if (entry.value != 'specific' ||
+                equipmentItems.containsKey(entry.key))
+              entry.key: entry.value as String,
+        });
+      _accessories
+        ..clear()
+        ..addAll(((input['accessories'] as _Json?) ?? {}).cast<String, bool>());
+      _overrides
+        ..clear()
+        ..addAll(((input['overrides'] as _Json?) ?? {}).cast<String, int>());
+      _tax.text = _percent(
+        input['taxBps'] as int? ??
+            (result['summary'] as _Json?)?['taxBps'] as int? ??
+            0,
+      );
+      _markup.text = input['markupBps'] == null
+          ? ''
+          : _percent(input['markupBps'] as int);
+      _validity.text =
+          (input['validityDays'] ?? result['validityDays'])?.toString() ?? '';
+      _quoteDate = _snapshotDate(snapshot);
+      _name.text = snapshot['name'] as String;
+      _contact.text = snapshot['contact'] as String? ?? '';
+      _phone.text = snapshot['phone'] as String? ?? '';
+      final fixedIds = {for (final id in _services.keys) 'fixed-$id'};
+      _custom
+        ..clear()
+        ..addAll(
+          custom.where((row) => !fixedIds.contains(row['id'])).map(Map.of),
+        );
+      for (final entry in _services.entries) {
+        final row = custom
+            .where((row) => row['id'] == 'fixed-${entry.key}')
+            .firstOrNull;
+        entry.value[0].text = row?['quantity']?.toString() ?? '';
+        entry.value[1].text = row == null
+            ? ''
+            : _percent(row['unitPriceFen'] as int);
+        entry.value[2].text = row?['notes']?.toString() ?? '';
+      }
+    });
+    if (model == null || equipmentItems.length != equipmentSkus.length) {
+      _showNotice('部分原规格已停用，请重新选择模组或设备。');
+    }
+  }
+
+  Future<void> _changeHistory(_Json record, String action) async {
+    final owner = _cloud.userId;
+    if (action == 'delete') {
+      final confirmed = await showAppDialog<bool>(
+        context: context,
+        builder: (dialog) => AppDialog(
+          title: const Text('删除报价记录？'),
+          content: Text('删除后将无法再打开或导出「${record['name']}」。'),
+          actions: [
+            FButton(
+              variant: .outline,
+              onPress: () => Navigator.pop(dialog, false),
+              child: const Text('取消'),
+            ),
+            FButton(
+              variant: .destructive,
+              onPress: () => Navigator.pop(dialog, true),
+              child: const Text('删除'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted || owner != _cloud.userId) return;
+    }
+    await _run((_) async {
+      final id = record['id'];
+      final updated = await _cloud.quoteJson(
+        'quotes/$id/$action',
+        body: {},
+        requireSession: true,
+      );
+      if (!mounted || owner != _cloud.userId) return;
+      ++_historyRequest;
+      _refreshingHistory = false;
+      setState(() {
+        if (action == 'delete') {
+          _history.removeWhere((row) => row['id'] == id);
+          if (_selectedHistoryId == id) {
+            _selectedHistoryId = _history.firstOrNull?['id'] as String?;
+          }
+          if (_editingQuote?.id == id) {
+            _editingQuote = null;
+            _saved = null;
+            _requestKey = null;
+            _saveBody = null;
+          }
+        } else {
+          _history = [
+            for (final row in _history)
+              if (row['id'] == id)
+                {...row, 'pinnedAt': updated['pinnedAt']}
+              else
+                row,
+          ];
+          _sortHistory();
+        }
+      });
+      unawaited(_cacheHistory(owner!));
+    });
+  }
+
+  void _sortHistory() {
+    _history.sort((a, b) {
+      final pin = ((b['pinnedAt'] as int?) ?? 0).compareTo(
+        (a['pinnedAt'] as int?) ?? 0,
+      );
+      if (pin != 0) return pin;
+      final date = (b['createdAt'] as int).compareTo(a['createdAt'] as int);
+      return date != 0
+          ? date
+          : (b['id'] as String).compareTo(a['id'] as String);
+    });
+  }
+
+  Future<void> _restoreQuoteSession() async {
+    if (_attemptedSessionRestore) return;
+    _attemptedSessionRestore = true;
+    if (_cloud.userId != null) return;
+    try {
+      await _cloud.restore();
+    } on PlatformException {
+      // Leave keychain retries to the account dialog if access was denied.
+    }
+  }
+
+  Future<void> _generateQuote({bool save = false}) => _run((revision) async {
+    if (save && _saved != null) return;
+    if (!save || !_canSave) await _generatePreview(revision);
+    if (save && mounted && revision == _revision && _canSave) {
+      await _save(revision);
+    }
+  }, restoreSession: true);
+
+  Future<void> _generatePreview(int revision) async {
     final owner = _cloud.userId;
     final input = _input();
     if (owner != null) input['manualPricing'] = true;
@@ -484,7 +982,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final result = await _cloud.quoteJson(
       'preview',
       body: input,
-      useSession: true,
+      useSession: owner != null,
     );
     if (!mounted || revision != _revision || owner != _cloud.userId) return;
     setState(() {
@@ -496,38 +994,67 @@ class _QuoteScreenState extends State<QuoteScreen> {
       _requestKey = null;
       _saveBody = null;
     });
-  });
+  }
 
-  Future<void> _save() => _run((revision) async {
+  Future<void> _save(int revision) async {
     final result = _result, input = _submitted;
     if (result == null || input == null || result['status'] != 'priced') return;
     final owner = _resultOwner;
     if (owner == null || owner != _cloud.userId)
       throw const CloudError(401, 'UNAUTHENTICATED');
     final name = _name.text.trim();
-    if (name.isEmpty) throw const FormatException('请输入报价名称。');
+    if (name.isEmpty) throw const FormatException('请输入报价单标题。');
+    final editing = _editingQuote;
     final body = _saveBody ??= {
+      if (editing != null) 'baseRevision': editing.revision,
       'input': input,
       'previewId': result['previewId'],
       'releaseVersion': (result['versions'] as _Json)['releaseVersion'],
       'name': name,
       'contact': _contact.text.trim(),
       'phone': _phone.text.trim(),
+      'quoteDate': _date(_quoteDate ?? _generatedAt ?? DateTime.now()),
       if (_drawing?.projectId != null && _drawingOwner == _cloud.userId)
         'projectId': _drawing!.projectId,
     };
-    final response = await _cloud.quoteJson(
-      'quotes',
-      body: body,
-      requireSession: true,
-      idempotencyKey: _requestKey ??= CloudProject.newId(),
-    );
-    if (!mounted || revision != _revision || owner != _cloud.userId) return;
-    setState(() {
-      _saved = response['quote'] as _Json;
-      _notice = '报价已保存';
-    });
-  });
+    final path = editing == null ? 'quotes' : 'quotes/${editing.id}/update';
+    final key = _requestKey ??= CloudProject.newId();
+    final draft = {'path': path, 'body': body, 'key': key};
+    final storage = _quoteStorage(owner);
+    await storage.write('draft', draft);
+    if (!mounted || owner != _cloud.userId) return;
+    final _Json response;
+    try {
+      response = await _cloud.quoteJson(
+        path,
+        body: body,
+        requireSession: true,
+        idempotencyKey: key,
+      );
+    } on Exception {
+      if (mounted && owner == _cloud.userId) {
+        setState(() => _localQuoteDraft = draft);
+      }
+      rethrow;
+    }
+    unawaited(storage.write('draft', {}));
+    if (!mounted || owner != _cloud.userId) return;
+    setState(() => _localQuoteDraft = null);
+    if (revision == _revision) {
+      final quote = response['quote'] as _Json;
+      setState(() {
+        _saved = quote;
+        _newQuoteSelected = false;
+        _selectedHistoryId = quote['id'] as String;
+        _editingQuote = (
+          id: quote['id'] as String,
+          revision: quote['revision'] as String?,
+        );
+      });
+      _showNotice('报价已保存');
+    }
+    await _loadHistory();
+  }
 
   Future<void> _export() => _run((revision) async {
     final quote = _saved;
@@ -537,12 +1064,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
       throw const CloudError(401, 'UNAUTHENTICATED');
     final bytes = await _cloud.exportQuote(quote['id'] as String);
     if (!mounted || revision != _revision || owner != _cloud.userId) return;
-    final fileName = (quote['name'] as String).replaceAll(
-      RegExp(r'[\\/:*?"<>|]'),
-      '_',
+    final path = await widget.saveExcel(
+      _quoteFileName(quote['name'] as String),
+      bytes,
     );
-    final path = await widget.saveExcel('$fileName-${quote['number']}', bytes);
-    if (mounted && path != null) setState(() => _notice = 'Excel 已导出');
+    if (mounted && path != null) _showNotice('Excel 已导出');
   });
 
   bool get _canSave =>
@@ -550,11 +1076,13 @@ class _QuoteScreenState extends State<QuoteScreen> {
       _resultOwner != null &&
       _resultOwner == _cloud.userId;
 
+  String get _quoteActionLabel => _cloud.userId == null ? '生成报价' : '生成并保存';
+
   String? get _previewBlockedReason {
     if (_working) return '报价正在处理，请稍候。';
     if (_loading) return '正在加载报价目录，请稍候。';
     if (_catalog == null) return '报价目录尚未加载，请点击「刷新目录」。';
-    if (_result == null) return '请先点击「生成报价」。';
+    if (_result == null) return '请先点击「$_quoteActionLabel」。';
     return null;
   }
 
@@ -581,6 +1109,26 @@ class _QuoteScreenState extends State<QuoteScreen> {
 
   Future<void> _exportImage() => _run((revision) async {
     if (!_canSave) return;
+    setState(() => _renderingImage = true);
+    late final ByteData? data;
+    try {
+      data = await _captureReport(revision);
+    } finally {
+      if (mounted) setState(() => _renderingImage = false);
+    }
+    if (!mounted || revision != _revision) return;
+    if (data == null) throw const FormatException('无法生成报价图片。');
+    if (!_canSave) return;
+    final path = await widget.savePng(
+      _quoteFileName(_name.text),
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+    if (mounted && path != null) _showNotice('图片已导出');
+  });
+
+  Future<ByteData?> _captureReport(int revision) async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || revision != _revision) return null;
     final boundary = _reportKey.currentContext?.findRenderObject();
     if (boundary is! RenderRepaintBoundary || !boundary.hasSize) {
       throw const FormatException('报价表尚未完成绘制，请重试。');
@@ -588,26 +1136,20 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final longestSide = boundary.size.longestSide;
     final pixelRatio = (8192 / longestSide).clamp(1.0, 2.0);
     final image = await boundary.toImage(pixelRatio: pixelRatio);
-    late final ByteData? data;
     try {
-      data = await image.toByteData(format: ui.ImageByteFormat.png);
+      return await image.toByteData(format: ui.ImageByteFormat.png);
     } finally {
       image.dispose();
     }
-    if (data == null) throw const FormatException('无法生成报价图片。');
-    if (!mounted || revision != _revision || !_canSave) return;
-    final raw = _name.text.trim();
-    final base = (raw.isEmpty ? 'LED 屏报价' : raw).replaceAll(
-      RegExp(r'[\\/:*?"<>|]'),
+  }
+
+  static String _quoteFileName(String title) {
+    final name = title.trim().replaceAll(
+      RegExp(r'[\\/:*?"<>|\x00-\x1f\x7f]'),
       '_',
     );
-    final number = _saved?['number'];
-    final path = await widget.savePng(
-      number == null ? base : '$base-$number',
-      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-    );
-    if (mounted && path != null) setState(() => _notice = '图片已导出');
-  });
+    return name.isEmpty ? _defaultTitle : name;
+  }
 
   _Json? get _control =>
       (_result?['equipment'] as _Json?)?['control'] as _Json?;
@@ -645,6 +1187,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
   void _syncAccount() {
     if (_accountOwner == _cloud.userId) return;
     _accountOwner = _cloud.userId;
+    _editingQuote = null;
+    _localQuoteDraft = null;
+    _refreshingHistory = false;
+    _history = [];
+    _selectedHistoryId = null;
+    _newQuoteSelected = false;
+    _historyFailed = false;
+    ++_historyRequest;
     _overrides.clear();
     _markup.clear();
     _invalidate();
@@ -757,17 +1307,19 @@ class _QuoteScreenState extends State<QuoteScreen> {
         _overrides[key] = value;
       }
     });
-    await _preview();
+    await _generateQuote();
   }
 
   Future<void> _fillMissingPrices(List<_Json> items) async {
+    final owner = _cloud.userId;
+    final revision = _revision;
     final missing = _missingPrices(items);
     final values = <String, int>{};
     final form = GlobalKey<FormState>();
 
-    final prices = await showAppDialog<Map<String, int>>(
-      context: context,
-      builder: (context) => AppDialog(
+    final prices = await _formDialog<Map<String, int>>(
+      (context) => AppDialog(
+        useAccentForActions: true,
         title: const Text('填写缺少的未税单价'),
         content: SizedBox(
           width: 500,
@@ -805,14 +1357,20 @@ class _QuoteScreenState extends State<QuoteScreen> {
               form.currentState!.save();
               Navigator.pop(context, values);
             },
-            child: const Text('应用并重算'),
+            child: const Text('应用并保存'),
           ),
         ],
       ),
     );
-    if (!mounted || prices == null || prices.isEmpty) return;
+    if (!mounted ||
+        revision != _revision ||
+        owner != _cloud.userId ||
+        prices == null ||
+        prices.isEmpty) {
+      return;
+    }
     _edit(() => _overrides.addAll(prices));
-    await _preview();
+    await _generateQuote(save: true);
   }
 
   static List<_Json> _missingPrices(List<_Json> items) => items
@@ -976,13 +1534,12 @@ class _QuoteScreenState extends State<QuoteScreen> {
         _custom[index] = result;
       }
     });
-    if (regenerate) await _preview();
+    if (regenerate) await _generateQuote();
   }
 
   Widget _field(
     String name,
     TextEditingController field, {
-    bool details = false,
     bool isRequired = false,
     String? hint,
   }) => AppTextField(
@@ -991,13 +1548,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     isRequired: isRequired,
     label: name,
     hint: hint,
-    onChanged: (_) => details
-        ? setState(() {
-            _saved = null;
-            _saveBody = null;
-            _requestKey = null;
-          })
-        : _edit(() {}),
+    onChanged: (_) => _edit(() {}),
   );
 
   Widget _select<T>(
@@ -1035,8 +1586,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
     },
   );
 
-  int _validityDays() {
-    final days = int.tryParse(_validity.text.trim());
+  int _validityDays(String text) {
+    final days = int.tryParse(text.trim());
     if (days == null || days < 1 || days > 365) {
       throw const FormatException('报价有效期须为 1–365 天。');
     }
@@ -1151,23 +1702,110 @@ class _QuoteScreenState extends State<QuoteScreen> {
     );
   }
 
-  Widget _rateSlider(String label, TextEditingController field, double max) {
-    final value = (double.tryParse(field.text) ?? 0).clamp(0.0, max).toDouble();
-    return FieldLabel(
-      '$label ${_percent((value * 100).round())}%',
-      Semantics(
-        label: '$label百分比',
-        child: ValueSlider(
-          value: value,
-          max: max,
-          divisions: max.toInt(),
-          onChanged: _working || _loading
-              ? null
-              : (next) => _edit(() => field.text = next.toStringAsFixed(0)),
+  Future<void> _editReportField(
+    String label,
+    TextEditingController field, {
+    String? hint,
+    required int maxRate,
+  }) async {
+    final input = TextEditingController(text: field.text);
+    final form = GlobalKey<FormState>();
+    final owner = _cloud.userId;
+    final edited = await _formDialog<String>((dialog) {
+      void submit() {
+        if (form.currentState!.validate()) {
+          Navigator.pop(dialog, input.text.trim());
+        }
+      }
+
+      return AppDialog(
+        title: Text(label),
+        content: Form(
+          key: form,
+          child: Semantics(
+            label: label,
+            child: FTextFormField(
+              control: .managed(controller: input),
+              hint: hint,
+              autofocus: true,
+              selectAllOnFocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onSubmit: (_) => submit(),
+              validator: (value) {
+                final text = value?.trim() ?? '';
+                try {
+                  if (text.isNotEmpty || field == _tax) {
+                    _fixed(text, label, max: maxRate * 100);
+                  }
+                } on FormatException catch (error) {
+                  return error.message.toString();
+                }
+                return null;
+              },
+            ),
+          ),
         ),
-      ),
-    );
+        actions: [
+          FButton(
+            variant: .outline,
+            onPress: () => Navigator.pop(dialog),
+            child: const Text('取消'),
+          ),
+          FButton(onPress: submit, child: const Text('确定')),
+        ],
+      );
+    });
+    input.dispose();
+    if (!mounted ||
+        owner != _cloud.userId ||
+        edited == null ||
+        edited == field.text)
+      return;
+    final regenerate = _result != null;
+    _edit(() => field.text = edited);
+    if (regenerate) await _generateQuote();
   }
+
+  void _editReportDetails([VoidCallback? change]) => setState(() {
+    change?.call();
+    _formEdited = true;
+    _saved = null;
+    _saveBody = null;
+    _requestKey = null;
+  });
+
+  Widget _reportTextField(
+    String label,
+    TextEditingController controller, {
+    String? hint,
+    TextInputType? keyboardType,
+    TextAlign textAlign = TextAlign.start,
+    FTextFieldStyleDelta style = const .context(),
+  }) => Semantics(
+    label: label,
+    child: AppTextField(
+      controller: controller,
+      hint: hint,
+      keyboardType: keyboardType,
+      textAlign: textAlign,
+      style: style,
+      maxLength: 120,
+      onChanged: (_) => _editReportDetails(),
+    ),
+  );
+
+  Future<void> _changeValidity(int? days) async {
+    if (days == null || days.toString() == _validity.text) return;
+    final regenerate = _result != null;
+    _edit(() => _validity.text = days.toString());
+    if (regenerate) await _generateQuote();
+  }
+
+  static final _validityOptions = {
+    for (var day = 1; day <= 365; day++) '$day 天': day,
+  };
 
   static int _scaledDimension(String text, int precision) {
     final parts = text.trim().split('.');
@@ -1354,7 +1992,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 const SizedBox(height: 6),
                 if (productTypes.isNotEmpty)
                   WorkbenchChoiceTabs(
-                    labels: [for (final row in productTypes) row['name'] as String],
+                    labels: [
+                      for (final row in productTypes) row['name'] as String,
+                    ],
                     index: productTypes
                         .indexWhere((row) => row['id'] == _type)
                         .clamp(0, productTypes.length - 1),
@@ -1611,8 +2251,28 @@ class _QuoteScreenState extends State<QuoteScreen> {
   static String _date(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-  QuoteReport _report() {
-    final result = _result;
+  static DateTime? _snapshotDate(_Json? snapshot) {
+    final date = DateTime.tryParse(snapshot?['quoteDate']?.toString() ?? '');
+    if (date != null) return date;
+    final createdAt = snapshot?['createdAt'];
+    return createdAt is int
+        ? DateTime.fromMillisecondsSinceEpoch(createdAt)
+        : null;
+  }
+
+  Widget _report({_Json? snapshot}) {
+    final historical = snapshot != null;
+    final saved = snapshot ?? _saved;
+    final input = historical ? snapshot['input'] as _Json : _submitted;
+    final result = historical ? snapshot['result'] as _Json : _result;
+    final moduleSku = historical ? (input?['moduleSku']) : _sku;
+    final module = historical ? null : _selectedModel;
+    final contact = historical
+        ? snapshot['contact']?.toString() ?? ''
+        : _contact.text.trim();
+    final phone = historical
+        ? snapshot['phone']?.toString() ?? ''
+        : _phone.text.trim();
     final screen = (result?['screen'] as _Json?) ?? _draftScreen();
     final deviceInfo = result?['equipment'] as _Json?;
     final power = deviceInfo?['power'] as _Json?;
@@ -1630,7 +2290,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final typeNames = {
       for (final row in _rows(_catalog?['types'])) row['id']: row['name'],
     };
-    final canEdit = !_working && result?['priceVisibility'] == 'visible';
+    final editFields = !historical && !_working && !_loading;
+    final canEdit = editFields && result?['priceVisibility'] == 'visible';
     final materials = <String, List<QuoteLine>>{
       '屏体部分': [],
       '控制部分': [],
@@ -1642,7 +2303,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
         : _rows(result['items']);
     for (final row in rows) {
       final key = row['lineKey'] as String;
-      final entry = bySku[row['sku'] ?? (key == 'module' ? _sku : null)];
+      final entry = bySku[row['sku'] ?? (key == 'module' ? moduleSku : null)];
       final item = entry?.item;
       final variant = entry?.variant;
       final spec = (variant?['spec'] as _Json?) ?? {};
@@ -1659,7 +2320,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
       final pitch = widthMm != null && widthPx != null && widthPx > 0
           ? _decimal(widthMm / widthPx, 2)
           : null;
-      final mode = controls[_submitted?['controlMode'] ?? _controlMode];
+      final mode =
+          controls[input?['controlMode'] ?? (historical ? null : _controlMode)];
       final specs = switch (key) {
         'module' => [
           if (pitch != null) '点间距 $pitch mm',
@@ -1745,7 +2407,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final area = screen['areaM2'];
     final areaLabel = area is num ? _decimal(area, 8) : area?.toString();
     for (final (id, name, unit) in _serviceDefinitions) {
-      final qty = _services[id]![0].text.trim();
+      final qty = historical ? '' : _services[id]![0].text.trim();
       options.add(
         extras.remove('custom:fixed-$id') ??
             (
@@ -1761,7 +2423,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
             ),
       );
     }
-    for (final item in _custom) {
+    for (final item in historical ? const <_Json>[] : _custom) {
       options.add(
         extras.remove("custom:${item['id']}") ??
             (
@@ -1785,42 +2447,121 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final height = double.tryParse('${screen['heightMm']}');
     final days =
         result?['validityDays'] ??
-        int.tryParse(_validity.text.trim()) ??
+        (historical
+            ? (input?['validityDays'])
+            : int.tryParse(_validity.text.trim())) ??
         _defaults['validityDays'] ??
         3;
-    final savedAt = _saved?['createdAt'];
-    final date = savedAt is int
-        ? DateTime.fromMillisecondsSinceEpoch(savedAt)
-        : _generatedAt;
+    final date = historical
+        ? _snapshotDate(snapshot)
+        : _quoteDate ?? _snapshotDate(saved) ?? _generatedAt ?? DateTime.now();
+    final dateValue = date == null
+        ? null
+        : DateTime.utc(date.year, date.month, date.day);
+    final inline = !historical && !_renderingImage;
     final summary = result?['summary'] as _Json?;
-    final bps = summary?['taxBps'];
-    return QuoteReport(
-      number: _saved?['number']?.toString() ?? '—',
-      facts: {
-        '产品型号':
-            (_selectedModel?['model'] ?? _selectedModel?['name'])?.toString() ??
-            '—',
-        '模组数量': screen['modules'] == null
-            ? '—'
-            : '${screen['cols']} × ${screen['rows']} = ${screen['modules']} 张',
-        '显示尺寸': width == null || height == null
-            ? '—'
-            : '${_decimal(width / 1000, 9)} m × ${_decimal(height / 1000, 9)} m',
-        '显示面积': areaLabel == null ? '—' : '$areaLabel ㎡',
-        '总分辨率': screen['widthPx'] == null || screen['heightPx'] == null
-            ? '—'
-            : '${screen['widthPx']} × ${screen['heightPx']}',
-      },
-      materials: materials,
-      options: options,
-      tax: bps is int ? _percent(bps) : _tax.text,
-      summary: summary,
-      details: {
-        '联系人': _contact.text.trim().isEmpty ? '—' : _contact.text.trim(),
-        '联系电话': _phone.text.trim().isEmpty ? '—' : _phone.text.trim(),
-        '报价日期': date == null ? '—' : _date(date),
-        '有效期限': '$days 天',
-      },
+    final bps = summary?['taxBps'] ?? input?['taxBps'];
+    final title =
+        (historical ? snapshot['name']?.toString() : _name.text.trim()) ?? '';
+    return FTheme(
+      data: appLightTheme,
+      child: QuoteReport(
+        title: title.isEmpty ? _defaultTitle : title,
+        titleEditor: inline
+            ? SizedBox(
+                width: 420,
+                child: _reportTextField(
+                  '报价单标题',
+                  _name,
+                  hint: _defaultTitle,
+                  textAlign: TextAlign.center,
+                  style: .delta(
+                    contentTextStyle: .delta([
+                      .all(const .delta(fontSize: 20)),
+                    ]),
+                    hintTextStyle: .delta([.all(const .delta(fontSize: 20))]),
+                  ),
+                ),
+              )
+            : null,
+        editTax: editFields
+            ? () => _editReportField('税率', _tax, hint: '0–25%', maxRate: 25)
+            : null,
+        editMarkup: editFields
+            ? () =>
+                  _editReportField('利润率', _markup, hint: '0–100%', maxRate: 100)
+            : null,
+        markup: _markup.text.isEmpty ? '0' : _markup.text,
+        detailEditors: {
+          if (inline) ...{
+            '联系人': _reportTextField('联系人', _contact, hint: '请输入联系人'),
+            '联系电话': _reportTextField(
+              '联系电话',
+              _phone,
+              hint: '请输入联系电话',
+              keyboardType: TextInputType.phone,
+            ),
+            '报价日期': Semantics(
+              label: '报价日期',
+              child: FDateField.calendar(
+                style: const .delta(
+                  calendarStyle: .delta(
+                    dayPickerStyle: .delta(daySize: Size(44, 32)),
+                  ),
+                ),
+                clearable: false,
+                format: (_, value, _) => _date(value),
+                selectionControl: FDateSelectionControl.liftedSingle(
+                  value: dateValue,
+                  toggleable: false,
+                  onChange: (value) {
+                    if (value != null && value != dateValue) {
+                      _editReportDetails(() => _quoteDate = value);
+                    }
+                  },
+                ),
+              ),
+            ),
+            '有效期限': Semantics(
+              label: '有效期限',
+              child: FSelect<int>.search(
+                items: _validityOptions,
+                control: .lifted(value: days as int, onChange: _changeValidity),
+              ),
+            ),
+          },
+        },
+        number: saved?['number']?.toString() ?? '—',
+        facts: {
+          '产品型号':
+              (module?['model'] ??
+                      module?['name'] ??
+                      bySku[moduleSku]?.item['model'] ??
+                      moduleSku)
+                  ?.toString() ??
+              '—',
+          '模组数量': screen['modules'] == null
+              ? '—'
+              : '${screen['cols']} × ${screen['rows']} = ${screen['modules']} 张',
+          '显示尺寸': width == null || height == null
+              ? '—'
+              : '${_decimal(width / 1000, 9)} m × ${_decimal(height / 1000, 9)} m',
+          '显示面积': areaLabel == null ? '—' : '$areaLabel ㎡',
+          '总分辨率': screen['widthPx'] == null || screen['heightPx'] == null
+              ? '—'
+              : '${screen['widthPx']} × ${screen['heightPx']}',
+        },
+        materials: materials,
+        options: options,
+        tax: bps is int ? _percent(bps) : (historical ? '0' : _tax.text),
+        summary: summary,
+        details: {
+          '联系人': contact.isEmpty ? '—' : contact,
+          '联系电话': phone.isEmpty ? '—' : phone,
+          '报价日期': date == null ? '—' : _date(date),
+          '有效期限': '$days 天',
+        },
+      ),
     );
   }
 
@@ -1891,17 +2632,21 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   prefix: const Icon(TablerIcons.refresh),
                   child: const Text('刷新目录'),
                 ),
-                if (_canSave)
+                if (_editingQuote != null)
                   FButton(
                     mainAxisSize: MainAxisSize.min,
-                    variant: .outline,
-                    onPress: disabled || _saved != null ? null : _save,
-                    child: Text(_saved == null ? '保存报价' : '已保存'),
+                    variant: .ghost,
+                    onPress: disabled
+                        ? null
+                        : () => _edit(() => _editingQuote = null),
+                    child: const Text('切换为新报价'),
                   ),
-                FButton(
-                  mainAxisSize: MainAxisSize.min,
-                  onPress: disabled || !hasCatalog ? null : _preview,
-                  child: const Text('生成报价'),
+                WorkbenchPrimaryAction(
+                  _saved == null ? _quoteActionLabel : '已保存',
+                  icon: _saved == null ? TablerIcons.bolt : TablerIcons.check,
+                  onPressed: disabled || !hasCatalog || _saved != null
+                      ? null
+                      : () => _generateQuote(save: true),
                 ),
               ],
             ),
@@ -1913,28 +2658,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
 
   Widget _quoteActions() {
     final imageReason = _exportBlockedReason();
-    final excelReason = imageReason ??
-        (switch ((_saved, _name.text.trim().isEmpty)) {
-          (null, true) => '请填写文件名称，再点击「保存报价」。',
-          (null, false) => '请先点击「保存报价」，再导出 Excel。',
-          _ => null,
-        });
-    final receiverReason = _previewBlockedReason ??
+    final excelReason =
+        imageReason ??
+        (_saved == null ? '请先点击「$_quoteActionLabel」，再导出 Excel。' : null);
+    final receiverReason =
+        _previewBlockedReason ??
         (_partitions.isEmpty ? '当前报价没有接收卡带载图，请检查控制系统设置。' : null);
     return WorkbenchExportBar(
       title: '导出报价',
-      controls: _fields([
-        _field('文件名称', _name, details: true),
-        _field('联系人', _contact, details: true),
-        _field('联系电话', _phone, details: true),
-        _field(
-          '报价有效期 / 天',
-          _validity,
-          hint: '默认 ${_defaults['validityDays'] ?? 3} 天',
-        ),
-        _rateSlider('税率', _tax, 25),
-        _rateSlider('利润率', _markup, 100),
-      ], minWidth: 136, maxColumns: 6),
       actions: [
         WorkbenchBarButton(
           '查看接收卡带载图',
@@ -2012,6 +2743,76 @@ class _QuoteScreenState extends State<QuoteScreen> {
     },
   );
 
+  Widget _historyPanel() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 4,
+    children: [
+      Row(
+        children: [
+          const Expanded(child: SectionHeading('报价表记录')),
+          AppIconButton(
+            icon: TablerIcons.plus,
+            tooltip: '新建报价单',
+            size: context.platformVariant.touch ? .lg : .sm,
+            iconSize: 16,
+            onPress: _working || _loading ? null : _newQuote,
+          ),
+        ],
+      ),
+      if (_localQuoteDraft != null)
+        FButton(
+          variant: .outline,
+          onPress: _working ? null : _retryQuoteDraft,
+          child: const Text('提交本地报价草稿'),
+        ),
+      if (_historyFailed)
+        FButton(
+          variant: .outline,
+          onPress: _loadHistory,
+          child: const Text('重试加载记录'),
+        )
+      else if (_history.isEmpty)
+        Text(
+          _cloud.userId == null ? '登录后查看报价记录' : '暂无报价记录',
+          style: context.theme.typography.body.sm.copyWith(
+            color: context.theme.colors.mutedForeground,
+          ),
+        ),
+      if (_history.isNotEmpty)
+        RecordList(
+          rows: [
+            for (final record in _history)
+              RecordListRow(
+                key: ValueKey(record['id']),
+                name: record['name'] as String,
+                date: DateTime.fromMillisecondsSinceEpoch(
+                  record['createdAt'] as int,
+                ),
+                selected: record['id'] == _selectedHistoryId,
+                pinned: record['pinnedAt'] != null,
+                onOpen: _working ? null : () => _openHistory(record),
+                onPin: _working
+                    ? null
+                    : () => _changeHistory(
+                        record,
+                        record['pinnedAt'] == null ? 'pin' : 'unpin',
+                      ),
+                onDelete: _working
+                    ? null
+                    : () => _changeHistory(record, 'delete'),
+              ),
+          ],
+        ),
+    ],
+  );
+
+  Widget _screenSettings() => Column(
+    key: _screenSettingsKey,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 24,
+    children: [if (_catalog != null) _form(), _historyPanel()],
+  );
+
   Widget _quoteBody({required bool split}) => LayoutBuilder(
     builder: (context, constraints) {
       if (!split || constraints.maxWidth < 720) {
@@ -2023,9 +2824,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
-                if (!split && _catalog != null) ...[
+                if (!split) ...[
                   const SectionHeading('屏体设置'),
-                  _form(),
+                  _screenSettings(),
                 ],
                 _inspector(),
               ],
@@ -2059,12 +2860,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _toolbar(),
-      if (_loading || _working) const FProgress(),
-      if (_notice case final notice?)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-          child: Semantics(liveRegion: true, child: Text(notice)),
-        ),
       Expanded(child: _quoteBody(split: split)),
       _quoteActions(),
     ],
@@ -2075,16 +2870,51 @@ class _QuoteScreenState extends State<QuoteScreen> {
     builder: (context, constraints) {
       final split = WorkbenchSidebar.canSplit(constraints.maxWidth);
       final content = WorkbenchContent(child: _quoteContent(split: split));
-      if (!split) return content;
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      final busy = widget.active && (_loading || _working);
+      final colors = context.theme.colors;
+      return Stack(
+        fit: StackFit.expand,
         children: [
-          WorkbenchSidebar(
-            width: WorkbenchSidebar.widthFor(constraints.maxWidth),
-            title: '屏体设置',
-            child: _catalog != null ? _form() : const SizedBox.shrink(),
+          ExcludeFocus(
+            excluding: busy,
+            child: split
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      WorkbenchSidebar(
+                        width: WorkbenchSidebar.widthFor(constraints.maxWidth),
+                        title: '屏体设置',
+                        child: _screenSettings(),
+                      ),
+                      Expanded(child: content),
+                    ],
+                  )
+                : content,
           ),
-          Expanded(child: content),
+          if (busy) ...[
+            ModalBarrier(
+              dismissible: false,
+              color: colors.foreground.withValues(alpha: .12),
+            ),
+            Center(
+              child: Semantics(
+                liveRegion: true,
+                child: FCard(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: SizedBox.square(
+                      dimension: 28,
+                      child: CircularProgressIndicator(
+                        color: colors.primary,
+                        strokeWidth: 3,
+                        semanticsLabel: _loading ? '正在加载目录' : '正在处理',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       );
     },

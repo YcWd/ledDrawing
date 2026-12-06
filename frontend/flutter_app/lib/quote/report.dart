@@ -22,6 +22,7 @@ typedef QuoteLine = ({
 class QuoteReport extends StatelessWidget {
   const QuoteReport({
     super.key,
+    required this.title,
     required this.number,
     required this.facts,
     required this.materials,
@@ -29,6 +30,11 @@ class QuoteReport extends StatelessWidget {
     required this.tax,
     required this.summary,
     required this.details,
+    this.titleEditor,
+    this.editTax,
+    this.editMarkup,
+    this.markup = '0',
+    this.detailEditors = const {},
   });
 
   static const minWidth = 710.0;
@@ -38,6 +44,7 @@ class QuoteReport extends StatelessWidget {
   static const _wash = Color(0xfff0f1fa);
   static const _rule = Color(0xffe1e4eb);
 
+  final String title;
   final String number;
   final Map<String, String> facts;
   final Map<String, List<QuoteLine>> materials;
@@ -45,8 +52,34 @@ class QuoteReport extends StatelessWidget {
   final String tax;
   final Map<String, dynamic>? summary;
   final Map<String, String> details;
+  final Widget? titleEditor;
+  final VoidCallback? editTax;
+  final VoidCallback? editMarkup;
+  final String markup;
+  final Map<String, Widget> detailEditors;
 
-  Widget _facts(Map<String, String> data) => DecoratedBox(
+  Widget _editable(String label, Widget child, VoidCallback? edit) {
+    if (edit == null) return child;
+    return Semantics(
+      button: true,
+      label: '编辑$label',
+      child: InkWell(
+        onTap: edit,
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(
+            decoration: TextDecoration.underline,
+            decorationColor: _accent,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _facts(
+    Map<String, String> data, {
+    Map<String, Widget> editors = const {},
+  }) => DecoratedBox(
     decoration: BoxDecoration(
       border: Border.all(color: _rule),
       borderRadius: BorderRadius.circular(6),
@@ -66,10 +99,11 @@ class QuoteReport extends StatelessWidget {
                     key,
                     style: const TextStyle(fontSize: 12, color: _muted),
                   ),
-                  Text(
-                    value,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                  editors[key] ??
+                      Text(
+                        value,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                 ],
               ),
             ),
@@ -93,6 +127,7 @@ class QuoteReport extends StatelessWidget {
     String value, {
     Color? color,
     bool total = false,
+    Widget? labelContent,
   }) => ColoredBox(
     color: color ?? Colors.transparent,
     child: Padding(
@@ -105,7 +140,7 @@ class QuoteReport extends StatelessWidget {
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [Text(label), Text(value)],
+          children: [labelContent ?? Text(label), Text(value)],
         ),
       ),
     ),
@@ -221,14 +256,18 @@ class QuoteReport extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'LED显示屏报价表',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: _accent,
-                  fontSize: 23,
-                  fontWeight: FontWeight.w700,
-                ),
+              Center(
+                child:
+                    titleEditor ??
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _accent,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
               ),
               const SizedBox(height: 6),
               Text(number, textAlign: TextAlign.center),
@@ -243,7 +282,20 @@ class QuoteReport extends StatelessWidget {
               _subsection('相关明细'),
               _table(options, start: lineNumber),
               const SizedBox(height: 8),
-              _band('税额（税率 $tax%）', _currency(summary?['taxFen'])),
+              _band(
+                '税额（税率 $tax%）',
+                _currency(summary?['taxFen']),
+                labelContent: editTax == null
+                    ? null
+                    : Row(
+                        spacing: 16,
+                        children: [
+                          _editable('税率', Text('税额（税率 $tax%）'), editTax),
+                          if (editMarkup != null)
+                            _editable('利润率', Text('利润率 $markup%'), editMarkup),
+                        ],
+                      ),
+              ),
               _band(
                 '总计',
                 _currency(summary?['totalFen']),
@@ -257,7 +309,7 @@ class QuoteReport extends StatelessWidget {
                   textAlign: TextAlign.right,
                 ),
               ),
-              _facts(details),
+              _facts(details, editors: detailEditors),
               const SizedBox(height: 18),
               const Text('报价说明', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),

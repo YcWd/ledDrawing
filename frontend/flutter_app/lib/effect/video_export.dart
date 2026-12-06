@@ -22,24 +22,39 @@ Future<bool> _run(String command) async {
 // 从本地视频抽取 30fps 帧文件（导出用），并抽稀解码为预览帧。
 Future<MediaResource> prepareVideo(MediaResource resource) async {
   final dir = await Directory.systemTemp.createTemp('led_video_');
+  resource.temporaryFrames = dir;
   final pattern = p.join(dir.path, 'frame_%05d.png');
-  await _run('-y -i ${_q(resource.path)} -vf fps=30 -vsync 0 -q:v 3 ${_q(pattern)}');
-  final files = dir
-      .listSync()
-      .whereType<File>()
-      .where((f) => f.path.endsWith('.png'))
-      .map((f) => f.path)
-      .toList()
-    ..sort();
+  final session = await FFmpegKit.executeWithArguments([
+    '-y',
+    '-i',
+    resource.path,
+    '-vf',
+    'fps=30',
+    '-vsync',
+    '0',
+    '-q:v',
+    '3',
+    pattern,
+  ]);
+  if (!ReturnCode.isSuccess(await session.getReturnCode())) {
+    throw const FormatException('视频素材无法读取。');
+  }
+  final files =
+      dir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.png'))
+          .map((f) => f.path)
+          .toList()
+        ..sort();
   resource.frameFiles = files;
+  if (files.isEmpty) throw const FormatException('视频素材没有可用画面。');
   resource.fileFps = 30;
   // 预览最多保留 300 帧，按整段视频均匀抽稀，保持完整循环时长。
   final step = math.max(1, (files.length / 300).ceil());
-  final preview = <ui.Image>[];
   for (var i = 0; i < files.length; i += step) {
-    preview.add(await decodeImageFile(files[i]));
+    resource.frames.add(await decodeImageFile(files[i]));
   }
-  resource.frames = preview;
   resource.fps = 30 / step;
   resource.loading = false;
   return resource;

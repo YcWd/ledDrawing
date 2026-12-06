@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 const Map<String, String> shapeNames = {
   'plane': '平面',
+  'circle': '圆形',
   'curve': '弧形',
   'fold': '折角',
   'cylinder': '圆柱',
@@ -241,6 +242,14 @@ ui.Offset surfacePoint(ScreenConfig s, double u, double v) {
     x = 0.5 + (math.sin(angle) / math.sin(edge)) / 2;
     y = 0.5 + (v - 0.5) * (0.6 + 0.4 * math.cos(angle));
   }
+  // Map the square texture grid to a disk before applying control-point edits.
+  final circle = s.shape == 'circle';
+  if (circle) {
+    final horizontal = 2 * u - 1;
+    final vertical = 2 * v - 1;
+    x = (1 + horizontal * math.sqrt(1 - vertical * vertical / 2)) / 2;
+    y = (1 + vertical * math.sqrt(1 - horizontal * horizontal / 2)) / 2;
+  }
   final weights = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v];
   for (var i = 0; i < s.corners.length; i++) {
     x += s.corners[i][0] * weights[i];
@@ -263,7 +272,9 @@ ui.Offset surfacePoint(ScreenConfig s, double u, double v) {
     }
   }
   final radians = s.rotation * 3.141592653589793 / 180;
-  final dx = (x - 0.5) * s.width, dy = (y - 0.5) * s.height;
+  final diameter = math.min(s.width, s.height);
+  final dx = (x - 0.5) * (circle ? diameter : s.width);
+  final dy = (y - 0.5) * (circle ? diameter : s.height);
   return ui.Offset(
     s.x + s.width / 2 + dx * math.cos(radians) - dy * math.sin(radians),
     s.y + s.height / 2 + dx * math.sin(radians) + dy * math.cos(radians),
@@ -295,5 +306,9 @@ bool contains(List<ui.Offset> points, ui.Offset point) {
 // 对拖动位移作反向旋转，保存为屏体局部坐标。
 List<double> localDelta(ScreenConfig s, double dx, double dy) {
   final angle = -s.rotation * 3.141592653589793 / 180;
-  return [(dx * math.cos(angle) - dy * math.sin(angle)) / s.width, (dx * math.sin(angle) + dy * math.cos(angle)) / s.height];
+  final diameter = math.min(s.width, s.height);
+  return [
+    (dx * math.cos(angle) - dy * math.sin(angle)) / (s.shape == 'circle' ? diameter : s.width),
+    (dx * math.sin(angle) + dy * math.cos(angle)) / (s.shape == 'circle' ? diameter : s.height),
+  ];
 }

@@ -12,12 +12,18 @@ class MediaResource {
   ui.Image? image;
   List<ui.Image> frames = [];
   List<String> frameFiles = [];
+  Directory? temporaryFrames;
   double fps = 10;
   double fileFps = 30;
   bool loading = true;
   String? error;
 
-  MediaResource({required this.id, required this.name, required this.kind, required this.path});
+  MediaResource({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.path,
+  });
 
   ui.Image? frameAt(double time) {
     if (kind != 'video') return image;
@@ -25,12 +31,28 @@ class MediaResource {
     final index = (time * fps).floor() % frames.length;
     return frames[index];
   }
+
+  Future<void> release() async {
+    image?.dispose();
+    for (final frame in frames) {
+      frame.dispose();
+    }
+    try {
+      await temporaryFrames?.delete(recursive: true);
+    } on FileSystemException {
+      // The operating system can also reclaim temporary files.
+    }
+  }
 }
 
 Future<ui.Image> decodeImageBytes(Uint8List bytes) async {
   final codec = await ui.instantiateImageCodec(bytes);
-  final frame = await codec.getNextFrame();
-  return frame.image;
+  try {
+    return (await codec.getNextFrame()).image;
+  } finally {
+    codec.dispose();
+  }
 }
 
-Future<ui.Image> decodeImageFile(String path) => decodeImageBytes(File(path).readAsBytesSync());
+Future<ui.Image> decodeImageFile(String path) async =>
+    decodeImageBytes(await File(path).readAsBytes());

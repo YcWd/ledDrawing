@@ -1,3 +1,4 @@
+import 'package:flex_color_picker/flex_color_picker.dart' as flex;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
@@ -37,18 +38,25 @@ class AppDialog extends StatelessWidget {
     this.content,
     this.actions = const [],
     this.canClose = true,
+    this.useAccentForActions = false,
+    this.constraints = const BoxConstraints(minWidth: 280, maxWidth: 560),
   });
 
   final Widget title;
   final Widget? content;
   final List<Widget> actions;
   final bool canClose;
+  final bool useAccentForActions;
+  final BoxConstraints constraints;
 
   @override
   Widget build(BuildContext context) => FDialog.adaptive(
+    constraints: constraints,
     animation: ModalRoute.of(context)?.animation,
-    horizontalBuilder: (context, style) => _layout(context, style, vertical: false),
-    verticalBuilder: (context, style) => _layout(context, style, vertical: true),
+    horizontalBuilder: (context, style) =>
+        _layout(context, style, vertical: false),
+    verticalBuilder: (context, style) =>
+        _layout(context, style, vertical: true),
   );
 
   Widget _layout(
@@ -111,8 +119,12 @@ class AppDialog extends StatelessWidget {
         typography: theme.typography,
         style: theme.style,
         colors: colors.copyWith(
-          primary: WorkbenchColors.solidControlFill(context),
-          primaryForeground: Colors.white,
+          primary: useAccentForActions
+              ? colors.primary
+              : WorkbenchColors.solidControlFill(context),
+          primaryForeground: useAccentForActions
+              ? colors.primaryForeground
+              : Colors.white,
           secondary: colors.muted,
           secondaryForeground: colors.foreground,
         ),
@@ -208,7 +220,8 @@ class SectionHeading extends StatelessWidget {
     child: Text(
       label,
       style: context.theme.typography.body.md.copyWith(
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.normal,
+        fontSize: 14,
       ),
     ),
   );
@@ -281,7 +294,10 @@ Widget? _formLabel(
       spacing: 3,
       children: [
         Flexible(
-          child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
         ),
         ExcludeSemantics(
           child: Transform.translate(
@@ -289,7 +305,9 @@ Widget? _formLabel(
             child: FBadge(
               variant: .destructive,
               style: const .delta(
-                padding: .value(EdgeInsets.symmetric(horizontal: 2, vertical: 1)),
+                padding: .value(
+                  EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                ),
                 labelTextStyle: .delta(fontSize: 9, height: 1.1),
               ),
               child: Text(badge),
@@ -315,6 +333,8 @@ class AppTextField extends StatefulWidget {
     this.autofocus = false,
     this.obscureText = false,
     this.keyboardType,
+    this.textAlign = TextAlign.start,
+    this.style = const .context(),
     this.maxLines = 1,
     this.maxLength,
     this.onChanged,
@@ -326,6 +346,8 @@ class AppTextField extends StatefulWidget {
   final String? label, hint, description, error;
   final bool enabled, isRequired, autofocus, obscureText;
   final TextInputType? keyboardType;
+  final TextAlign textAlign;
+  final FTextFieldStyleDelta style;
   final int? maxLines, maxLength;
   final ValueChanged<String>? onChanged, onSubmitted;
   final VoidCallback? onEditingComplete;
@@ -363,6 +385,8 @@ class _AppTextFieldState extends State<AppTextField> {
     autofocus: widget.autofocus,
     obscureText: widget.obscureText,
     keyboardType: widget.keyboardType,
+    textAlign: widget.textAlign,
+    style: widget.style,
     maxLines: widget.maxLines,
     maxLength: widget.maxLength,
     onSubmit: widget.onSubmitted,
@@ -418,6 +442,7 @@ class SelectField<T> extends StatelessWidget {
     this.isRequired = false,
     required this.value,
     required this.items,
+    this.icons = const {},
     required this.onChanged,
   });
 
@@ -425,6 +450,7 @@ class SelectField<T> extends StatelessWidget {
   final bool isRequired;
   final T? value;
   final Map<T, String> items;
+  final Map<T, IconData> icons;
   final ValueChanged<T?>? onChanged;
 
   @override
@@ -440,6 +466,10 @@ class SelectField<T> extends StatelessWidget {
       for (final entry in items.entries)
         FSelectItem<T>(
           value: entry.key,
+          prefix: switch (icons[entry.key]) {
+            final icon? => ExcludeSemantics(child: Icon(icon, size: 16)),
+            null => null,
+          },
           title: Text(entry.value, overflow: TextOverflow.ellipsis),
         ),
     ],
@@ -680,7 +710,7 @@ class ColorField extends StatelessWidget {
           builder: (context) => AppDialog(
             title: Text(label),
             content: SizedBox(
-              width: 320,
+              width: 450,
               child: ColorPicker(
                 initial: value,
                 onPicked: (color) => Navigator.of(context).pop(color),
@@ -701,81 +731,57 @@ class ColorField extends StatelessWidget {
   );
 }
 
-// 简易调色面板：色相滑块 + 常用色板，避免引入额外依赖。
 class ColorPicker extends StatefulWidget {
   final Color initial;
   final ValueChanged<Color> onPicked;
-  const ColorPicker({super.key, required this.initial, required this.onPicked});
+  final bool enableOpacity;
+  const ColorPicker({
+    super.key,
+    required this.initial,
+    required this.onPicked,
+    this.enableOpacity = true,
+  });
 
   @override
   State<ColorPicker> createState() => _ColorPickerState();
 }
 
 class _ColorPickerState extends State<ColorPicker> {
-  static const palette = <Color>[
-    Color(0xFFFFFFFF),
-    Color(0xFF050505),
-    Color(0xFFFF3B3B),
-    Color(0xFFFFE636),
-    Color(0xFF36E5ED),
-    Color(0xFF4CDE72),
-    Color(0xFFEF4BCA),
-    Color(0xFFED4856),
-    Color(0xFF3D61E9),
-    Color(0xFF228822),
-    Color(0xFF253248),
-    Color(0xFF141A24),
-    Color(0xFFFF5F5F),
-    Color(0xFF969696),
-    Color(0xFFCC2222),
-    Color(0xFF666666),
-  ];
-  late int _argb;
-
-  @override
-  void initState() {
-    super.initState();
-    _argb = widget.initial.toARGB32();
-  }
+  late Color _color = widget.initial;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: palette.map((c) {
-            return FButton.icon(
-              onPress: () => setState(() => _argb = c.toARGB32()),
-              variant: _argb == c.toARGB32() ? .secondary : .outline,
-              child: Icon(
-                TablerIcons.square_filled,
-                color: c,
-                semanticLabel: c.toARGB32().toRadixString(16),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 14),
-        for (final channel in ['R', 'G', 'B'])
-          ValueSlider(
-            label: channel,
-            value: ((_argb >> {'R': 16, 'G': 8, 'B': 0}[channel]!) & 0xFF)
-                .toDouble(),
-            max: 255,
-            onChanged: (v) {
-              final shift = {'R': 16, 'G': 8, 'B': 0}[channel]!;
-              setState(
-                () => _argb = (_argb & ~(0xFF << shift)) | (v.round() << shift),
-              );
-            },
+        flex.ColorPicker(
+          color: _color,
+          onColorChanged: (color) => setState(() => _color = color),
+          pickersEnabled: const {
+            flex.ColorPickerType.primary: true,
+            flex.ColorPickerType.accent: false,
+          },
+          enableShadesSelection: false,
+          enableTonalPalette: true,
+          tonalSubheading: const Text('色调色板'),
+          enableOpacity: widget.enableOpacity,
+          opacityTrackHeight: 24,
+          opacityThumbRadius: 15,
+          showColorCode: true,
+          colorCodeHasColor: true,
+          colorCodeReadOnly: true,
+          width: 40,
+          height: 40,
+          borderRadius: 4,
+          padding: EdgeInsets.zero,
+          copyPasteBehavior: const flex.ColorPickerCopyPasteBehavior(
+            copyFormat: flex.ColorPickerCopyFormat.numHexRRGGBB,
           ),
+        ),
         const SizedBox(height: 12),
         SideButton(
           '确定',
           primary: true,
-          onPressed: () => widget.onPicked(Color(_argb)),
+          onPressed: () => widget.onPicked(_color),
         ),
       ],
     );

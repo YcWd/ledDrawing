@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -8,11 +9,16 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../cloud/project_records.dart';
+import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
+import '../settings/shortcuts.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/workbench.dart';
+import 'local_media.dart';
 import 'model.dart';
+import 'project.dart';
 import 'render.dart';
 import 'resources.dart';
 import 'text_layout.dart';
@@ -20,24 +26,40 @@ import 'video_export.dart';
 
 class EffectScreen extends StatefulWidget {
   final bool active;
-  const EffectScreen({super.key, this.active = true});
+  final CloudProjects? cloud;
+  final EditShortcuts? editShortcuts;
+  const EffectScreen({
+    super.key,
+    this.active = true,
+    this.cloud,
+    this.editShortcuts,
+  });
 
   @override
-  State<EffectScreen> createState() => _EffectScreenState();
+  State<EffectScreen> createState() => EffectScreenState();
 }
 
 class _DragState {
   final ui.Offset start;
   final ScreenConfig screen;
   final Handle? handle;
+  final ui.Offset? scaleAnchor;
+  bool scaling = false;
   SceneAnnotation? annotation;
-  _DragState(this.start, this.screen, this.handle);
+  _DragState(this.start, this.screen, this.handle, {this.scaleAnchor});
 }
 
-class _EffectScreenState extends State<EffectScreen>
+class EffectScreenState extends State<EffectScreen>
     with TickerProviderStateMixin {
+  final _workspaceFocus = FocusNode();
+  static const _cornerUvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
   Scene _scene = Scene();
   final Map<int, MediaResource> _resources = {};
+  final Map<int, ProjectMedia> _media = {};
+  final Map<int, LocalMediaLink> _links = {};
+  final _localMedia = const LocalMediaLinks();
+  late final _cloud = widget.cloud ?? CloudProjects();
+  String? _projectOwner, _projectId;
   final Map<String, TextEditingController> _c = {};
   int _selected = 1, _nextId = 2, _nextResource = 1, _loading = 0;
   bool _playing = true,
@@ -60,7 +82,6 @@ class _EffectScreenState extends State<EffectScreen>
     'canvasW',
     'canvasH',
     'annotationText',
-    'name',
     'x',
     'y',
     'sw',
@@ -106,7 +127,10 @@ class _EffectScreenState extends State<EffectScreen>
 
   @override
   void dispose() {
+    _workspaceFocus.dispose();
     _ticker?.dispose();
+    _screenName.dispose();
+    _releaseResources();
     for (final c in _c.values) {
       c.dispose();
     }
@@ -156,7 +180,6 @@ class _EffectScreenState extends State<EffectScreen>
       _c['annotationText']!.text.isEmpty ? '尺寸标注' : _c['annotationText']!.text,
     );
     if (s != null) {
-      _set('name', _c['name']!, s.name);
       _set('x', _c['x']!, s.x.round().toString());
       _set('y', _c['y']!, s.y.round().toString());
       _set('sw', _c['sw']!, s.width.round().toString());
@@ -222,6 +245,8 @@ class _EffectScreenState extends State<EffectScreen>
   }) {
     final parsed = num.tryParse(value.trim());
     if (parsed == null || !parsed.isFinite) return;
+    if ((key == 'cols' || key == 'rows') && (parsed < 1 || parsed > 200))
+      return;
     final s = _current;
     if (s == null) return;
     _beginEdit(key);
@@ -230,36 +255,100 @@ class _EffectScreenState extends State<EffectScreen>
     setState(() {});
   }
 
-  Future<MediaResource> _loadResource(String path, String kind) async {
-    setState(() => _loading++);
+  void _releaseResources() {
+    for (final resource in _resources.values) {
+      unawaited(resource.release());
+    }
+    _resources.clear();
+  }
+
+  Future<({MediaResource resource, LocalMediaLink link})> _decodeMedia(
+    ProjectMedia asset,
+    LocalMediaLink link,
+  ) => _localMedia.withFile(link, (resolved) async {
+    final resource = MediaResource(
+      id: asset.id,
+      name: asset.name,
+      kind: asset.kind,
+      path: resolved.path,
+    );
     try {
-      final resource = MediaResource(
-        id: _nextResource++,
-        name: p.basename(path),
-        kind: kind,
-        path: path,
-      );
-      if (kind == 'image') {
+      if (asset.kind == 'image') {
         await loadImageResource(resource);
       } else {
         await prepareVideo(resource);
       }
-      _resources[resource.id] = resource;
-      return resource;
+      return (resource: resource, link: resolved);
+    } on Object {
+      await resource.release();
+      rethrow;
+    }
+  });
+
+  Future<void> _pickAsset({
+    required String kind,
+    required int? currentId,
+    required bool Function() stillCurrent,
+    required ValueChanged<int> assign,
+  }) async {
+    if (_recording || _pngBusy || _loading > 0) return;
+    final path = await openMediaDialog(video: kind == 'video');
+    if (path == null || !mounted || _loading > 0 || !stillCurrent()) return;
+    final missing = _resources[currentId] == null ? _media[currentId] : null;
+    final asset =
+        missing ??
+        (
+          id: _nextResource++,
+          key: CloudProject.newId(),
+          kind: kind,
+          name: p.basename(path).replaceAll(RegExp(r'[\\/\x00-\x1f\x7f]'), '_'),
+        );
+    setState(() => _loading++);
+    try {
+      final result = await _decodeMedia(asset, await _localMedia.capture(path));
+      if (!mounted || !stillCurrent()) {
+        await result.resource.release();
+        return;
+      }
+      setState(() {
+        _resources[asset.id] = result.resource;
+        _media[asset.id] = asset;
+        _links[asset.id] = result.link;
+        if (missing == null) {
+          _checkpoint();
+          assign(asset.id);
+        }
+        _syncControls();
+      });
+      final owner = _projectOwner;
+      final project = _projectId;
+      if (missing != null &&
+          owner != null &&
+          owner == _cloud.userId &&
+          project != null) {
+        try {
+          await _localMedia.write(owner, project, asset.key, result.link);
+        } on Exception {
+          _notify('素材已加载，本机关联保存失败。', true);
+        }
+      }
+    } on Exception {
+      _notify('无法读取素材，请选择其他文件。', true);
     } finally {
       if (mounted) setState(() => _loading--);
     }
   }
 
   Future<void> _pickBackground() async {
-    final path = await openMediaDialog(video: false);
-    if (path == null) return;
-    final resource = await _loadResource(path, 'image');
-    _checkpoint();
-    setState(() {
-      _scene.background = resource.id;
-      _syncControls();
-    });
+    final scene = _scene;
+    final current = scene.background;
+    await _pickAsset(
+      kind: 'image',
+      currentId: current,
+      stillCurrent: () =>
+          identical(scene, _scene) && scene.background == current,
+      assign: (id) => scene.background = id,
+    );
   }
 
   Future<void> _pickMedia() async {
@@ -267,16 +356,100 @@ class _EffectScreenState extends State<EffectScreen>
     if (s == null) return;
     final kind = s.content;
     if (kind != 'image' && kind != 'video') return;
-    final path = await openMediaDialog(video: kind == 'video');
-    if (path == null) return;
-    final resource = await _loadResource(path, kind);
-    if (_scene.screens.any((item) => item.id == s.id)) {
-      _checkpoint();
-      setState(() {
-        s.resource = resource.id;
-        s.content = kind;
-        _syncControls();
-      });
+    final current = s.resource;
+    await _pickAsset(
+      kind: kind,
+      currentId: current,
+      stillCurrent: () =>
+          _scene.screens.contains(s) &&
+          s.content == kind &&
+          s.resource == current,
+      assign: (id) => s.resource = id,
+    );
+  }
+
+  ProjectCapture _captureProject() {
+    final bytes = VideoProject(
+      scene: _scene,
+      media: _media,
+      exportSize: _exportSize,
+      duration: _duration,
+      format: _videoFormat,
+    ).encode();
+    final links = {
+      for (final id in sceneMediaIds(_scene))
+        if (_links[id] case final link?) _media[id]!.key: link,
+    };
+    return (
+      bytes: bytes,
+      saveLocal: (owner, project) async {
+        for (final entry in links.entries) {
+          await _localMedia.write(owner, project, entry.key, entry.value);
+        }
+      },
+    );
+  }
+
+  void _associateProject(String owner, CloudProject project) {
+    _projectOwner = owner;
+    _projectId = project.id;
+  }
+
+  Future<void> _openProject(
+    String owner,
+    CloudProject record,
+    Uint8List bytes,
+  ) async {
+    final project = VideoProject.decode(bytes);
+    _releaseResources();
+    setState(() {
+      _associateProject(owner, record);
+      _renamingScreen = null;
+      _scene = project.scene;
+      _media
+        ..clear()
+        ..addAll(project.media);
+      _links.clear();
+      _exportSize = project.exportSize;
+      _duration = project.duration;
+      _videoFormat = project.format;
+      _selected = _scene.screens.firstOrNull?.id ?? 0;
+      _nextId =
+          _scene.screens.fold(0, (max, screen) => math.max(max, screen.id)) + 1;
+      _nextResource = project.media.keys.fold(0, math.max) + 1;
+      _history.clear();
+      _future.clear();
+      _drag = null;
+      _annotationMode = null;
+      _editingKey = null;
+      _time = 0;
+      _loading++;
+      _syncControls();
+    });
+    try {
+      for (final asset in project.media.values) {
+        if (!mounted || owner != _cloud.userId) return;
+        try {
+          final link = await _localMedia.read(owner, record.id, asset.key);
+          if (link == null) continue;
+          final result = await _decodeMedia(asset, link);
+          if (!mounted || owner != _cloud.userId) {
+            await result.resource.release();
+            return;
+          }
+          setState(() {
+            _links[asset.id] = result.link;
+            _resources[asset.id] = result.resource;
+          });
+          if (result.link != link) {
+            await _localMedia.write(owner, record.id, asset.key, result.link);
+          }
+        } on Exception {
+          // Unavailable files are shown as missing in the editor.
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _loading--);
     }
   }
 
@@ -400,14 +573,9 @@ class _EffectScreenState extends State<EffectScreen>
         }
       }
     } else {
-      final uv = [
-        [0.0, 0.0],
-        [1.0, 0.0],
-        [1.0, 1.0],
-        [0.0, 1.0],
-      ];
-      for (var i = 0; i < uv.length; i++) {
-        result.add(Handle(surfacePoint(s, uv[i][0], uv[i][1]), index: i));
+      for (var i = 0; i < _cornerUvs.length; i++) {
+        final (u, v) = _cornerUvs[i];
+        result.add(Handle(surfacePoint(s, u, v), index: i));
       }
     }
     return result;
@@ -421,6 +589,7 @@ class _EffectScreenState extends State<EffectScreen>
 
   void _pointerDown(PointerEvent event, BuildContext context, double scale) {
     if (_recording || event is! PointerDownEvent || event.buttons != 1) return;
+    _workspaceFocus.requestFocus();
     final point = _pointOf(event, context, scale);
     if (_annotationMode != null) {
       final s = _current;
@@ -463,8 +632,24 @@ class _EffectScreenState extends State<EffectScreen>
       return;
     }
     _checkpoint();
-    _drag = _DragState(point, s.copy(), handle);
+    ui.Offset? anchor;
+    if (handle != null) {
+      final (double u, double v) = switch (handle.index) {
+        final int index => _cornerUvs[index],
+        null => _meshUv(s, handle.key!),
+      };
+      anchor = surfacePoint(s, u < .5 ? 1 : 0, v < .5 ? 1 : 0);
+    }
+    _drag = _DragState(point, s.copy(), handle, scaleAnchor: anchor);
     setState(() {});
+  }
+
+  (double, double) _meshUv(ScreenConfig screen, String key) {
+    final parts = key.split(',');
+    return (
+      int.parse(parts[0]) / screen.cols,
+      int.parse(parts[1]) / screen.rows,
+    );
   }
 
   void _pointerMove(PointerEvent event, BuildContext context, double scale) {
@@ -485,7 +670,41 @@ class _EffectScreenState extends State<EffectScreen>
     if (s == null) return;
     final dx = point.dx - drag.start.dx, dy = point.dy - drag.start.dy;
     setState(() {
-      if (drag.handle != null) {
+      final handle = drag.handle;
+      if (handle != null) {
+        final original = drag.screen;
+        final anchor = drag.scaleAnchor!;
+        if (HardwareKeyboard.instance.isShiftPressed) {
+          if (!drag.scaling) {
+            final geometry = original.copy();
+            s.corners = geometry.corners;
+            s.mesh = geometry.mesh;
+          }
+          drag.scaling = true;
+          final axis = handle.point - anchor;
+          final lengthSquared = axis.distanceSquared;
+          if (lengthSquared < 1 ||
+              original.width <= 0 ||
+              original.height <= 0) {
+            return;
+          }
+          final factor = math.max(
+            .01,
+            1 + (dx * axis.dx + dy * axis.dy) / lengthSquared,
+          );
+          s.x = anchor.dx + (original.x - anchor.dx) * factor;
+          s.y = anchor.dy + (original.y - anchor.dy) * factor;
+          s.width = original.width * factor;
+          s.height = original.height * factor;
+          return;
+        }
+        if (drag.scaling) {
+          drag.scaling = false;
+          s.x = original.x;
+          s.y = original.y;
+          s.width = original.width;
+          s.height = original.height;
+        }
         final delta = localDelta(drag.screen, dx, dy);
         if (drag.handle!.key != null) {
           final offset = drag.screen.mesh[drag.handle!.key] ?? [0.0, 0.0];
@@ -519,6 +738,7 @@ class _EffectScreenState extends State<EffectScreen>
     }
     _drag = null;
     _annotationMode = null;
+    _syncControls();
     setState(() {});
   }
 
@@ -548,11 +768,36 @@ class _EffectScreenState extends State<EffectScreen>
   String get _exportName =>
       'LED效果-${_scene.width.toInt()}x${_scene.height.toInt()}-${DateTime.now().toUtc().toIso8601String().replaceAll(RegExp(r'[:.]'), '-')}';
 
-  Future<void> _exportPng() async {
+  bool _assetsReady({String action = '导出'}) {
     if (_loading > 0) {
-      _notify('素材正在读取，请稍后导出。');
-      return;
+      _notify('素材正在读取，请稍后$action。');
+      return false;
     }
+    if (sceneMediaIds(_scene).any((id) => !_resources.containsKey(id))) {
+      _notify('请先重新关联或移除缺失素材。', true);
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _previewScene() async {
+    if (!_assetsReady(action: '预览')) return;
+    await showAppDialog<void>(
+      context: context,
+      builder: (_) => AppDialog(
+        title: const Text('场景预览'),
+        constraints: const BoxConstraints(maxWidth: 960),
+        content: _ScenePlayback(
+          scene: _scene,
+          resources: _resources,
+          duration: Duration(seconds: int.parse(_duration)),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportPng() async {
+    if (!_assetsReady()) return;
     setState(() => _pngBusy = true);
     try {
       final bytes = await _scenePngBytes();
@@ -572,11 +817,7 @@ class _EffectScreenState extends State<EffectScreen>
   }
 
   Future<void> _exportVideo() async {
-    if (_recording) return;
-    if (_loading > 0) {
-      _notify('素材正在读取，请稍后导出。');
-      return;
-    }
+    if (_recording || !_assetsReady()) return;
     final previousTime = _time;
     _canceled = false;
     setState(() {
@@ -710,9 +951,10 @@ class _EffectScreenState extends State<EffectScreen>
     ],
   );
 
-  Widget _leftPanel(double width) {
-    final screen = _current;
-    final background = _resources[_scene.background];
+  Widget _leftPanel(double width, Widget records) {
+    final background = _media[_scene.background];
+    final backgroundMissing =
+        background != null && !_resources.containsKey(background.id);
     final separator = Divider(height: 1, color: context.theme.colors.border);
     final motionDuration = workbenchMotionDuration(context);
     final imageControls = background == null
@@ -727,7 +969,11 @@ class _EffectScreenState extends State<EffectScreen>
             children: [
               Expanded(
                 child: SideButton(
-                  background == null ? '上传背景图片' : '更换背景图片',
+                  backgroundMissing
+                      ? '重新关联背景'
+                      : background == null
+                      ? '上传背景图片'
+                      : '更换背景图片',
                   icon: TablerIcons.plus,
                   onPressed: _pickBackground,
                 ),
@@ -743,6 +989,7 @@ class _EffectScreenState extends State<EffectScreen>
                 ),
             ],
           ),
+          if (backgroundMissing) _hint('待关联 · ${background.name}'),
           ColorField(
             label: '底色',
             value: _scene.backgroundColor,
@@ -789,90 +1036,88 @@ class _EffectScreenState extends State<EffectScreen>
           SideButton('应用画布尺寸', onPressed: _applyCanvasSize),
         ]),
         separator,
-        _sceneSection('编辑选项', [
-          CheckRow(
-            label: '显示并编辑控制网格',
-            value: _mesh,
-            onChanged: (v) => setState(() => _mesh = v ?? false),
-          ),
-          CheckRow(
-            label: '显示选中屏体控制点',
-            value: _guides,
-            onChanged: (v) => setState(() => _guides = v ?? false),
-          ),
-          SideButton(
-            '重置当前屏体变形',
-            onPressed: screen == null ? null : _resetShape,
-          ),
-        ]),
+        _screenListSection(),
+        separator,
+        records,
       ],
       width: width,
       spacing: 16,
     );
   }
 
-  Widget _previewToolbar() => WorkbenchBar(
+  Widget _previewToolbar(Widget saveButton) => WorkbenchBar(
     toolbar: WorkbenchToolbar.workspace,
-    child: InlineControls(
+    child: Row(
+      spacing: 8,
       children: [
-        FButton(
-          mainAxisSize: MainAxisSize.min,
-          variant: .ghost,
-          onPress: _history.isEmpty || _recording ? null : () => _restore(true),
-          prefix: const Icon(TablerIcons.arrow_back_up, size: 14),
-          child: const Text('撤销', style: TextStyle(fontSize: 11)),
-        ),
-        FButton(
-          mainAxisSize: MainAxisSize.min,
-          variant: .ghost,
-          onPress: _future.isEmpty || _recording ? null : () => _restore(false),
-          prefix: const Icon(TablerIcons.arrow_forward_up, size: 14),
-          child: const Text('重做', style: TextStyle(fontSize: 11)),
-        ),
-        FButton(
-          mainAxisSize: MainAxisSize.min,
-          variant: .ghost,
-          onPress: _recording
-              ? null
-              : () => setState(() {
-                  _playing = !_playing;
-                  _notify(_playing ? '已恢复预览' : '已暂停预览');
-                }),
-          prefix: Icon(
-            _playing ? TablerIcons.player_pause : TablerIcons.player_play,
-            size: 14,
+        Expanded(
+          child: InlineControls(
+            children: [
+              FButton(
+                mainAxisSize: MainAxisSize.min,
+                variant: .ghost,
+                onPress: _history.isEmpty || _recording
+                    ? null
+                    : () => _restore(true),
+                prefix: const Icon(TablerIcons.arrow_back_up, size: 14),
+                child: const Text('撤销', style: TextStyle(fontSize: 11)),
+              ),
+              FButton(
+                mainAxisSize: MainAxisSize.min,
+                variant: .ghost,
+                onPress: _future.isEmpty || _recording
+                    ? null
+                    : () => _restore(false),
+                prefix: const Icon(TablerIcons.arrow_forward_up, size: 14),
+                child: const Text('重做', style: TextStyle(fontSize: 11)),
+              ),
+              FButton(
+                mainAxisSize: MainAxisSize.min,
+                variant: .ghost,
+                onPress: _recording
+                    ? null
+                    : () => setState(() {
+                        _playing = !_playing;
+                        _notify(_playing ? '已恢复预览' : '已暂停预览');
+                      }),
+                prefix: Icon(
+                  _playing ? TablerIcons.player_pause : TablerIcons.player_play,
+                  size: 14,
+                ),
+                child: Text(
+                  _playing ? '暂停预览' : '播放预览',
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+              Text(
+                '${_scene.width.toInt()} × ${_scene.height.toInt()}',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: context.theme.colors.mutedForeground,
+                ),
+              ),
+              SizedBox(
+                width: 100,
+                child: SelectField<String>(
+                  value: _zoom,
+                  items: const {
+                    'fit': '适应',
+                    '50': '50%',
+                    '100': '100%',
+                    '150': '150%',
+                  },
+                  onChanged: (v) => setState(() => _zoom = v ?? 'fit'),
+                ),
+              ),
+            ],
           ),
-          child: Text(
-            _playing ? '暂停预览' : '播放预览',
-            style: const TextStyle(fontSize: 11),
-          ),
         ),
-        Text(
-          '${_scene.width.toInt()} × ${_scene.height.toInt()}',
-          style: TextStyle(
-            fontSize: 10,
-            color: context.theme.colors.mutedForeground,
-          ),
-        ),
-        SizedBox(
-          width: 100,
-          child: SelectField<String>(
-            value: _zoom,
-            items: const {
-              'fit': '适应',
-              '50': '50%',
-              '100': '100%',
-              '150': '150%',
-            },
-            onChanged: (v) => setState(() => _zoom = v ?? 'fit'),
-          ),
-        ),
+        saveButton,
       ],
     ),
   );
 
   Widget _centerPanel() {
-    final s = _current;
     return Expanded(
       child: Container(
         color: WorkbenchColors.of(context).viewport,
@@ -953,25 +1198,6 @@ class _EffectScreenState extends State<EffectScreen>
                 },
               ),
             ),
-            Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 38),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              color: context.theme.colors.card,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  _hint(
-                    s == null
-                        ? '暂无屏体，点击右侧添加'
-                        : '${s.name} · ${shapeNames[s.shape]} · ${_mesh ? '拖动网格点局部变形' : '拖动四角调整形状'}',
-                  ),
-                  _hint('选择框与控制点不参与导出'),
-                ],
-              ),
-            ),
             if (_recording)
               Container(
                 margin: const EdgeInsets.all(16),
@@ -1007,6 +1233,62 @@ class _EffectScreenState extends State<EffectScreen>
     );
   }
 
+  final _screenName = TextEditingController();
+  ScreenConfig? _renamingScreen;
+
+  void _renameScreen(ScreenConfig screen) {
+    if (_recording || _loading > 0) return;
+    setState(() {
+      _selected = screen.id;
+      _renamingScreen = screen;
+      _screenName.value = TextEditingValue(
+        text: screen.name,
+        selection: TextSelection(
+          baseOffset: 0,
+          extentOffset: screen.name.length,
+        ),
+      );
+      _syncControls();
+    });
+  }
+
+  void _finishRename({bool cancel = false}) {
+    final screen = _renamingScreen;
+    if (screen == null) return;
+    final name = _screenName.text.trim();
+    setState(() {
+      if (!cancel &&
+          name.isNotEmpty &&
+          name != screen.name &&
+          _scene.screens.contains(screen)) {
+        _checkpoint();
+        screen.name = name;
+      }
+      _renamingScreen = null;
+    });
+  }
+
+  Widget _screenNameInput(ScreenConfig screen) => Focus(
+    canRequestFocus: false,
+    onFocusChange: (focused) {
+      if (!focused && identical(screen, _renamingScreen)) {
+        _finishRename();
+      }
+    },
+    child: Builder(
+      builder: (context) => Semantics(
+        label: '屏体名称',
+        child: TextField(
+          controller: _screenName,
+          autofocus: true,
+          style: DefaultTextStyle.of(context).style,
+          decoration: const InputDecoration.collapsed(hintText: ''),
+          onSubmitted: (_) => _finishRename(),
+        ),
+      ),
+    ),
+  );
+
   Widget _screenList() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 4,
@@ -1017,47 +1299,78 @@ class _EffectScreenState extends State<EffectScreen>
           spacing: 4,
           children: [
             Expanded(
-              child: FButton.raw(
-                variant: item.id == _selected ? .secondary : .ghost,
-                style: item.id == _selected
-                    ? const .context()
-                    : .delta(
-                        decoration: .delta([
-                          .exact({
-                            .hovered,
-                            .pressed,
-                          }, .shapeDelta(color: context.theme.colors.muted)),
-                        ]),
-                      ),
-                selected: item.id == _selected,
-                onPress: () {
-                  if (item.id == _selected) return;
-                  setState(() {
-                    _selected = item.id;
-                    _syncControls();
-                  });
+              child: Focus(
+                canRequestFocus: false,
+                onKeyEvent: (_, event) {
+                  if (event is! KeyDownEvent ||
+                      event.logicalKey != LogicalKeyboardKey.f2)
+                    return KeyEventResult.ignored;
+                  _renameScreen(item);
+                  return KeyEventResult.handled;
                 },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      Icon(TablerIcons.device_desktop, size: 16),
-                      Expanded(
-                        child: Text(
-                          item.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                child: FButton.raw(
+                  onDoubleTap: identical(item, _renamingScreen)
+                      ? null
+                      : () => _renameScreen(item),
+                  variant: item.id == _selected ? .secondary : .ghost,
+                  style: item.id == _selected
+                      ? const .context()
+                      : .delta(
+                          decoration: .delta([
+                            .exact({
+                              .hovered,
+                              .pressed,
+                            }, .shapeDelta(color: context.theme.colors.muted)),
+                          ]),
                         ),
-                      ),
-                      if (item.id == _selected)
-                        const Icon(TablerIcons.check, size: 16)
-                      else
-                        const SizedBox(width: 16),
-                    ],
+                  selected: item.id == _selected,
+                  onPress: () {
+                    if (item.id == _selected) return;
+                    setState(() {
+                      _selected = item.id;
+                      _syncControls();
+                    });
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Icon(TablerIcons.device_desktop, size: 16),
+                        Expanded(
+                          child: Stack(
+                            alignment: AlignmentDirectional.centerStart,
+                            clipBehavior: Clip.none,
+                            children: [
+                              Visibility(
+                                visible: !identical(item, _renamingScreen),
+                                maintainSize: true,
+                                maintainAnimation: true,
+                                maintainState: true,
+                                child: Text(
+                                  item.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (identical(item, _renamingScreen))
+                                PositionedDirectional(
+                                  start: 0,
+                                  end: 0,
+                                  child: _screenNameInput(item),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (item.id == _selected)
+                          const Icon(TablerIcons.check, size: 16)
+                        else
+                          const SizedBox(width: 16),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1081,57 +1394,67 @@ class _EffectScreenState extends State<EffectScreen>
     ],
   );
 
+  Widget _screenListSection() => _sceneSection(
+    '屏体列表',
+    [
+      _screenList(),
+      InlineControls(
+        children: [
+          SideButton(
+            '添加屏体',
+            icon: TablerIcons.plus,
+            inline: true,
+            onPressed: _scene.screens.length >= 8 ? null : _addScreen,
+          ),
+          SideButton(
+            '复制',
+            inline: true,
+            onPressed: _current == null ? null : _duplicate,
+          ),
+          SideButton(
+            '删除',
+            inline: true,
+            onPressed: _current == null ? null : _delete,
+            destructive: true,
+          ),
+        ],
+      ),
+    ],
+    trailing: Text(
+      '${_scene.screens.length} / 8',
+      style: TextStyle(color: context.theme.colors.mutedForeground),
+    ),
+  );
+
   Widget _rightPanel(double width) {
     final s = _current;
     final hasMedia =
         s != null && (s.content == 'image' || s.content == 'video');
     final isText = s != null && s.content == 'text';
-    final screenList = _sceneSection(
-      '屏体列表',
-      [
-        _screenList(),
-        InlineControls(
-          children: [
-            SideButton(
-              '添加屏体',
-              icon: TablerIcons.plus,
-              inline: true,
-              onPressed: _scene.screens.length >= 8 ? null : _addScreen,
-            ),
-            SideButton(
-              '复制',
-              inline: true,
-              onPressed: s == null ? null : _duplicate,
-            ),
-            SideButton(
-              '删除',
-              inline: true,
-              onPressed: s == null ? null : _delete,
-              destructive: true,
-            ),
-          ],
-        ),
-      ],
-      trailing: Text(
-        '${_scene.screens.length} / 8',
-        style: TextStyle(color: context.theme.colors.mutedForeground),
-      ),
-    );
     final screenSettings = [
-      screenList,
       if (s != null) ...[
         _sceneSection('位置与形状', [
-          FieldLabel(
-            '名称',
-            AppTextField(
-              controller: _c['name']!,
-              onChanged: (v) {
-                _beginEdit('name');
-                setState(() => s.name = v);
-              },
-              onEditingComplete: _endEdit,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: 8,
+            children: [
+              Expanded(
+                child: CheckRow(
+                  label: '自由变形',
+                  value: _mesh,
+                  onChanged: (v) => setState(() => _mesh = v ?? false),
+                ),
+              ),
+              Expanded(
+                child: CheckRow(
+                  label: '显示屏体控制点',
+                  value: _guides,
+                  onChanged: (v) => setState(() => _guides = v ?? false),
+                ),
+              ),
+            ],
           ),
+          SideButton('重置当前屏体变形', onPressed: _resetShape),
           Row(
             children: [
               Expanded(
@@ -1181,10 +1504,21 @@ class _EffectScreenState extends State<EffectScreen>
                   label: '形状',
                   value: s.shape,
                   items: shapeNames,
+                  icons: const {
+                    'plane': TablerIcons.rectangle,
+                    'circle': TablerIcons.circle,
+                    'curve': TablerIcons.wave_sine,
+                    'fold': TablerIcons.angle,
+                    'cylinder': TablerIcons.cylinder,
+                    'free': TablerIcons.polygon,
+                  },
                   onChanged: (v) {
                     if (v == null) return;
                     _checkpoint();
-                    setState(() => s.shape = v);
+                    setState(() {
+                      s.shape = v;
+                      _precomputeArea(s);
+                    });
                   },
                 ),
               ),
@@ -1218,6 +1552,8 @@ class _EffectScreenState extends State<EffectScreen>
                 child: NumberField(
                   label: '网格列数',
                   controller: _c['cols']!,
+                  min: 1,
+                  max: 200,
                   onChanged: (v) => _setNum(
                     'cols',
                     v,
@@ -1231,6 +1567,8 @@ class _EffectScreenState extends State<EffectScreen>
                 child: NumberField(
                   label: '网格行数',
                   controller: _c['rows']!,
+                  min: 1,
+                  max: 200,
                   onChanged: (v) => _setNum(
                     'rows',
                     v,
@@ -1255,7 +1593,7 @@ class _EffectScreenState extends State<EffectScreen>
                     _checkpoint();
                     setState(() {
                       s.content = content;
-                      final resource = _resources[s.resource ?? -1];
+                      final resource = _media[s.resource];
                       if (resource != null && resource.kind != s.content)
                         s.resource = null;
                     });
@@ -1273,9 +1611,7 @@ class _EffectScreenState extends State<EffectScreen>
             ],
           ),
           if (hasMedia) ...[
-            SideButton('上传屏内素材', icon: TablerIcons.plus, onPressed: _pickMedia),
-            const SizedBox(height: 8),
-            _hint(_resources[s.resource]?.name ?? '尚未上传'),
+            _screenMediaControls(s),
             SelectField<String>(
               label: '填充方式',
               value: s.fit,
@@ -1544,7 +1880,6 @@ class _EffectScreenState extends State<EffectScreen>
       ],
     ];
     final annotationSettings = [
-      screenList,
       if (s != null)
         _sceneSection('屏体尺寸标注', [
           CheckRow(
@@ -1668,6 +2003,43 @@ class _EffectScreenState extends State<EffectScreen>
     );
   }
 
+  Widget _screenMediaControls(ScreenConfig screen) {
+    final asset = _media[screen.resource];
+    final missing = asset != null && !_resources.containsKey(asset.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: SideButton(
+                missing
+                    ? '重新关联素材'
+                    : asset == null
+                    ? '上传屏内素材'
+                    : '更换屏内素材',
+                icon: TablerIcons.plus,
+                onPressed: _pickMedia,
+              ),
+            ),
+            if (asset != null)
+              AppIconButton(
+                icon: TablerIcons.x,
+                tooltip: '移除屏内素材',
+                onPress: () {
+                  _checkpoint();
+                  setState(() => screen.resource = null);
+                },
+              ),
+          ],
+        ),
+        if (asset != null) _hint(missing ? '待关联 · ${asset.name}' : asset.name),
+      ],
+    );
+  }
+
   Widget _settingsTab(String key, List<Widget> sections) =>
       SingleChildScrollView(
         key: PageStorageKey(key),
@@ -1734,6 +2106,13 @@ class _EffectScreenState extends State<EffectScreen>
           ),
         ),
       ),
+      FButton(
+        mainAxisSize: MainAxisSize.min,
+        variant: .outline,
+        onPress: _recording || _pngBusy ? null : _previewScene,
+        prefix: const Icon(TablerIcons.player_play, size: 16),
+        child: const Text('预览'),
+      ),
       WorkbenchBarButton(
         '导出 PNG',
         icon: TablerIcons.download,
@@ -1760,18 +2139,45 @@ class _EffectScreenState extends State<EffectScreen>
       );
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (_recording || event is! KeyDownEvent) return KeyEventResult.ignored;
-    final ctrl =
-        HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isMetaPressed;
+    if (!widget.active || _recording || event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (_renamingScreen != null) {
+      if (event.logicalKey == LogicalKeyboardKey.escape) {
+        _finishRename(cancel: true);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext?.findAncestorWidgetOfExactType<EditableText>() != null) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    final bindings = widget.editShortcuts ?? defaultEditShortcuts;
     final key = event.logicalKey;
-    if (ctrl && key == LogicalKeyboardKey.keyZ) {
+    if (bindings.undo.accepts(event, keyboard)) {
       _restore(true);
       return KeyEventResult.handled;
     }
-    if (ctrl && key == LogicalKeyboardKey.keyY) {
+    if (bindings.redo.accepts(event, keyboard)) {
       _restore(false);
       return KeyEventResult.handled;
+    }
+    if ((keyboard.isControlPressed || keyboard.isMetaPressed) &&
+        !keyboard.isAltPressed) {
+      if (key == LogicalKeyboardKey.keyZ &&
+          !keyboard.isShiftPressed &&
+          matchesDefaultShortcut(bindings.undo, defaultEditShortcuts.undo)) {
+        _restore(true);
+        return KeyEventResult.handled;
+      }
+      if (((key == LogicalKeyboardKey.keyY && !keyboard.isShiftPressed) ||
+              (key == LogicalKeyboardKey.keyZ && keyboard.isShiftPressed)) &&
+          matchesDefaultShortcut(bindings.redo, defaultEditShortcuts.redo)) {
+        _restore(false);
+        return KeyEventResult.handled;
+      }
     }
     if (key == LogicalKeyboardKey.delete ||
         key == LogicalKeyboardKey.backspace) {
@@ -1815,40 +2221,105 @@ class _EffectScreenState extends State<EffectScreen>
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => Focus(
-        onKeyEvent: _onKey,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _leftPanel(WorkbenchSidebar.widthFor(constraints.maxWidth)),
-            Expanded(
-              child: WorkbenchContent(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _previewToolbar(),
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _centerPanel(),
-                          _rightPanel(
-                            (constraints.maxWidth * .29).clamp(216.0, 300.0),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _exportBar(),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ProjectRecords(
+      cloud: _cloud,
+      kind: ProjectKind.video,
+      active: widget.active,
+      enabled: _loading == 0 && !_recording && !_pngBusy,
+      capture: _captureProject,
+      open: _openProject,
+      onProjectChanged: _associateProject,
+      builder: _buildWorkspace,
     );
   }
+
+  Widget _buildWorkspace(Widget records, Widget saveButton) => LayoutBuilder(
+    builder: (context, constraints) => Focus(
+      focusNode: _workspaceFocus,
+      onKeyEvent: _onKey,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _leftPanel(WorkbenchSidebar.widthFor(constraints.maxWidth), records),
+          Expanded(
+            child: WorkbenchContent(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _previewToolbar(saveButton),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _centerPanel(),
+                        _rightPanel(
+                          (constraints.maxWidth * .29).clamp(216.0, 300.0),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _exportBar(),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ScenePlayback extends StatefulWidget {
+  const _ScenePlayback({
+    required this.scene,
+    required this.resources,
+    required this.duration,
+  });
+
+  final Scene scene;
+  final Map<int, MediaResource> resources;
+  final Duration duration;
+
+  @override
+  State<_ScenePlayback> createState() => _ScenePlaybackState();
+}
+
+class _ScenePlaybackState extends State<_ScenePlayback>
+    with SingleTickerProviderStateMixin {
+  late final _playback = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  )..repeat();
+
+  @override
+  void dispose() {
+    _playback.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+      ),
+      child: AspectRatio(
+        aspectRatio: widget.scene.width / widget.scene.height,
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _playback,
+            builder: (context, _) => CustomPaint(
+              painter: _ScenePainter(
+                scene: widget.scene,
+                resources: widget.resources,
+                time: _playback.value * widget.duration.inSeconds,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _ScenePainter extends CustomPainter {

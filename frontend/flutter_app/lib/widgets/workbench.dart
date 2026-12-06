@@ -37,6 +37,7 @@ class WorkbenchChrome extends InheritedWidget {
   });
 
   final double railWidth;
+  static const accountFooterHeight = 48.0;
   final double sidebarWidth;
   final double sidebarProgress;
   final Widget? windowButtons;
@@ -282,9 +283,9 @@ class WorkbenchChoiceTabs extends StatelessWidget {
       child: IgnorePointer(
         ignoring: onChanged == null,
         child: TabBarTheme(
-          data: TabBarTheme.of(context).copyWith(
-            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-          ),
+          data: TabBarTheme.of(
+            context,
+          ).copyWith(labelPadding: const EdgeInsets.symmetric(horizontal: 2)),
           child: FTabs(
             control: .lifted(
               index: index,
@@ -299,9 +300,13 @@ class WorkbenchChoiceTabs extends StatelessWidget {
               ),
               labelTextStyle: .delta([
                 .base(.delta(color: colors.foreground)),
-                .exact({
-                  .selected,
-                }, .delta(color: colors.primaryForeground, fontWeight: FontWeight.w600)),
+                .exact(
+                  {.selected},
+                  .delta(
+                    color: colors.primaryForeground,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ]),
             ),
             children: [
@@ -313,6 +318,30 @@ class WorkbenchChoiceTabs extends StatelessWidget {
       ),
     );
   }
+}
+
+class WorkbenchPrimaryAction extends StatelessWidget {
+  const WorkbenchPrimaryAction(
+    this.label, {
+    super.key,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minWidth: 124, minHeight: 40),
+    child: FButton(
+      mainAxisSize: MainAxisSize.min,
+      onPress: onPressed,
+      prefix: Icon(icon, size: 17),
+      child: Text(label),
+    ),
+  );
 }
 
 class WorkbenchBarButton extends StatelessWidget {
@@ -372,7 +401,9 @@ class WorkbenchBarButton extends StatelessWidget {
         ]),
       ),
       prefix: Icon(icon, size: 14, color: foreground),
-      child: Flexible(child: Text(label, style: TextStyle(color: foreground))),
+      child: Flexible(
+        child: Text(label, style: TextStyle(color: foreground)),
+      ),
     );
   }
 }
@@ -446,10 +477,17 @@ class WorkbenchSidebar extends StatelessWidget {
                   ),
                 ),
             Expanded(
-              child: SingleChildScrollView(
-                primary: false,
-                padding: padding,
-                child: child,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: !trailing && chrome != null
+                      ? WorkbenchChrome.accountFooterHeight
+                      : 0,
+                ),
+                child: SingleChildScrollView(
+                  primary: false,
+                  padding: padding,
+                  child: child,
+                ),
               ),
             ),
           ],

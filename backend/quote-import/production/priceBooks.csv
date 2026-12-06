@@ -1,2 +1,0 @@
-id,name,currency,priority,roles
-standard,商品标准价,CNY,20,guest|member|admin

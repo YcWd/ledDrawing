@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
 import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 
-import '../cloud/project_dialog.dart';
+import '../cloud/project_records.dart';
 import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
 import '../theme.dart';
@@ -19,6 +19,7 @@ import 'pdf_export.dart';
 import 'power.dart';
 
 const List<String> _views = ['combined', 'modules', 'steel', 'power'];
+const _pngSizes = {'2400': '2400 px', '4800': '4800 px', '8000': '8000 px'};
 const Map<String, String> _viewNames = {
   'combined': '完整图',
   'modules': '模组排列图',
@@ -50,9 +51,10 @@ class DocPainter extends CustomPainter {
 }
 
 class DrawingScreen extends StatefulWidget {
-  const DrawingScreen({super.key, this.cloud});
+  const DrawingScreen({super.key, this.cloud, this.active = true});
 
   final CloudProjects? cloud;
+  final bool active;
 
   @override
   State<DrawingScreen> createState() => DrawingScreenState();
@@ -96,24 +98,13 @@ class DrawingScreenState extends State<DrawingScreen> {
   late final _cloud = widget.cloud ?? CloudProjects();
   CloudProject? _cloudProject;
   String? _cloudOwner;
-  String? _pendingProjectId;
-  String? _pendingOwner;
 
   CloudProject? get _currentCloudProject =>
       _cloud.userId == _cloudOwner ? _cloudProject : null;
 
-  String _newProjectId({bool replace = false}) {
-    if (replace || _pendingOwner != _cloud.userId) {
-      _pendingProjectId = null;
-      _pendingOwner = _cloud.userId;
-    }
-    return _pendingProjectId ??= CloudProject.newId();
-  }
-
-  void _associateProject(CloudProject project) {
+  void _associateProject(String owner, CloudProject project) {
     _cloudProject = project;
-    _cloudOwner = _cloud.userId;
-    _pendingProjectId = null;
+    _cloudOwner = owner;
   }
 
   Uint8List _captureDrawing() {
@@ -122,7 +113,8 @@ class DrawingScreenState extends State<DrawingScreen> {
       throw const FormatException('绘图参数过长。');
     }
     try {
-      computeModel(_readParams());
+      final model = computeModel(_readParams());
+      if (_view == 'power') computePower(model);
     } on Object {
       throw const FormatException('请先修正绘图参数。');
     }
@@ -133,12 +125,14 @@ class DrawingScreenState extends State<DrawingScreen> {
           'preset': _preset,
           'vertical': _vertical,
           'fields': fields,
+          'view': _view,
+          'pngSize': _pngSize,
         }),
       ),
     );
   }
 
-  void _openCloudDrawing(CloudProject project, Uint8List bytes) {
+  void _openCloudDrawing(Uint8List bytes) {
     final Object? decoded;
     try {
       decoded = convert.jsonDecode(convert.utf8.decode(bytes));
@@ -161,6 +155,12 @@ class DrawingScreenState extends State<DrawingScreen> {
       throw const FormatException('项目中的模组规格无效。');
     }
     final fields = decoded['fields'] as Map<String, dynamic>;
+    final view = _views.contains(decoded['view'])
+        ? decoded['view'] as String
+        : _view;
+    final pngSize = _pngSizes.containsKey(decoded['pngSize'])
+        ? decoded['pngSize'] as String
+        : _pngSize;
     if (_numericKeys.any(
       (key) => fields[key] is! String || (fields[key] as String).length > 64,
     )) {
@@ -179,16 +179,18 @@ class DrawingScreenState extends State<DrawingScreen> {
     _vertical = decoded['vertical'] as bool;
     try {
       final model = computeModel(_readParams());
-      if (_view == 'power') computePower(model);
-      final doc = _view == 'power'
+      if (view == 'power') computePower(model);
+      final doc = view == 'power'
           ? renderPower(model)
-          : renderDrawing(model, _view);
+          : renderDrawing(model, view);
       setState(() {
+        _view = view;
+        if (view == 'power') _powerOpen = true;
+        _pngSize = pngSize;
         _model = model;
         _doc = doc;
         _dirty = false;
         _error = '';
-        _associateProject(project);
       });
     } on Object {
       for (final entry in previous.entries) {
@@ -229,19 +231,6 @@ class DrawingScreenState extends State<DrawingScreen> {
       projectId: _currentCloudProject?.id,
     );
   }
-
-  Future<void> showCloudProjects() => showAppDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => ProjectDialog(
-      cloud: _cloud,
-      capture: _captureDrawing,
-      openDrawing: _openCloudDrawing,
-      onSaved: _associateProject,
-      current: () => _currentCloudProject,
-      newProjectId: _newProjectId,
-    ),
-  );
 
   @override
   void initState() {
@@ -677,7 +666,7 @@ class DrawingScreenState extends State<DrawingScreen> {
     );
   }
 
-  Widget _buildToolbar() {
+  Widget _buildToolbar(Widget saveButton) {
     final colors = context.theme.colors;
     final statusColor = _dirty ? colors.mutedForeground : colors.foreground;
     return WorkbenchBar(
@@ -756,34 +745,7 @@ class DrawingScreenState extends State<DrawingScreen> {
                     ],
                   ),
                 ),
-                FButton(
-                  mainAxisSize: MainAxisSize.min,
-                  variant: .outline,
-                  onPress: showCloudProjects,
-                  prefix: const Icon(TablerIcons.cloud, size: 17),
-                  child: const Text('云项目'),
-                ),
-                FButton(
-                  mainAxisSize: MainAxisSize.min,
-                  onPress: _generate,
-                  prefix: const Icon(TablerIcons.bolt, size: 17),
-                  child: const Text('生成图纸'),
-                ),
-                FButton(
-                  mainAxisSize: MainAxisSize.min,
-                  variant: .outline,
-                  onPress: () {
-                    setState(() {
-                      _fillDefaults();
-                      _zoom = 100;
-                    });
-                    _generate();
-                    _toast('已恢复默认参数');
-                  },
-
-                  prefix: const Icon(TablerIcons.rotate, size: 17),
-                  child: const Text('恢复默认参数'),
-                ),
+                saveButton,
               ],
             ),
           ],
@@ -798,40 +760,9 @@ class DrawingScreenState extends State<DrawingScreen> {
       label: '图纸预览',
       child: _buildViewport(),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (viewportHeight == null)
-          Expanded(child: viewport)
-        else
-          SizedBox(height: viewportHeight, child: viewport),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _view == 'power'
-                      ? '绿色：电源　紫色：按实际模组位置计算的支路'
-                      : '模组 / 包边　结构管　尺寸标注',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: context.theme.colors.mutedForeground,
-                  ),
-                ),
-              ),
-              Text(
-                '单位：mm',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: context.theme.colors.mutedForeground,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+    return viewportHeight == null
+        ? viewport
+        : SizedBox(height: viewportHeight, child: viewport);
   }
 
   Widget _buildViewport() {
@@ -904,11 +835,7 @@ class DrawingScreenState extends State<DrawingScreen> {
           width: 120,
           child: SelectField<String>(
             value: _pngSize,
-            items: const {
-              '2400': '2400 px',
-              '4800': '4800 px',
-              '8000': '8000 px',
-            },
+            items: _pngSizes,
             onChanged: (v) => setState(() => _pngSize = v ?? '4800'),
           ),
         ),
@@ -1037,76 +964,102 @@ class DrawingScreenState extends State<DrawingScreen> {
     );
   }
 
-  Widget _buildDrawingArea({required bool split}) => LayoutBuilder(
-    builder: (context, constraints) {
-      if (split && constraints.maxWidth >= 620) {
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: _buildPreview()),
-            WorkbenchSidebar(
-              title: '结构数据',
-              showTitle: false,
-              width: (constraints.maxWidth * .31).clamp(280.0, 360.0),
-              trailing: true,
-              padding: const EdgeInsets.all(16),
-              child: _buildStats(inspector: true),
-            ),
-          ],
-        );
-      }
+  Widget _buildDrawingArea(Widget records, {required bool split}) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          if (split && constraints.maxWidth >= 620) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _buildPreview()),
+                WorkbenchSidebar(
+                  title: '结构数据',
+                  showTitle: false,
+                  width: (constraints.maxWidth * .31).clamp(280.0, 360.0),
+                  trailing: true,
+                  padding: const EdgeInsets.all(16),
+                  child: _buildStats(inspector: true),
+                ),
+              ],
+            );
+          }
 
-      final viewportHeight = (constraints.maxHeight * .8).clamp(360.0, 760.0);
-      return SingleChildScrollView(
-        primary: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!split)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: PanelCard(title: '输入参数', children: [_buildForm()]),
-              ),
-            _buildPreview(viewportHeight: viewportHeight),
-            const FDivider(),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: _buildStats(inspector: false),
+          final viewportHeight = (constraints.maxHeight * .8).clamp(
+            360.0,
+            760.0,
+          );
+          return SingleChildScrollView(
+            primary: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!split)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: [
+                        PanelCard(title: '输入参数', children: [_buildForm()]),
+                        records,
+                      ],
+                    ),
+                  ),
+                _buildPreview(viewportHeight: viewportHeight),
+                const FDivider(),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: _buildStats(inspector: false),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       );
-    },
-  );
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final split = WorkbenchSidebar.canSplit(constraints.maxWidth);
-        final content = WorkbenchContent(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildToolbar(),
-              Expanded(child: _buildDrawingArea(split: split)),
-              _buildExportBar(),
-            ],
-          ),
-        );
-        if (!split) return content;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            WorkbenchSidebar(
-              width: WorkbenchSidebar.widthFor(constraints.maxWidth),
-              title: '输入参数',
-              child: _buildForm(),
-            ),
-            Expanded(child: content),
-          ],
-        );
-      },
+    return ProjectRecords(
+      cloud: _cloud,
+      kind: ProjectKind.drawing,
+      active: widget.active,
+      generate: _generate,
+      capture: () => (bytes: _captureDrawing(), saveLocal: null),
+      open: (_, _, bytes) => _openCloudDrawing(bytes),
+      onProjectChanged: _associateProject,
+      builder: _buildWorkspace,
     );
   }
+
+  Widget _buildWorkspace(Widget records, Widget saveButton) => LayoutBuilder(
+    builder: (context, constraints) {
+      final split = WorkbenchSidebar.canSplit(constraints.maxWidth);
+      final content = WorkbenchContent(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildToolbar(saveButton),
+            Expanded(child: _buildDrawingArea(records, split: split)),
+            _buildExportBar(),
+          ],
+        ),
+      );
+      if (!split) return content;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WorkbenchSidebar(
+            width: WorkbenchSidebar.widthFor(constraints.maxWidth),
+            title: '输入参数',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [_buildForm(), records],
+            ),
+          ),
+          Expanded(child: content),
+        ],
+      );
+    },
+  );
 }

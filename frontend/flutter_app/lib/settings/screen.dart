@@ -1,13 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/cloud_projects.dart';
 import '../widgets/controls.dart';
+import 'avatar.dart';
 
 class AccountDialog extends StatefulWidget {
   const AccountDialog({super.key, required this.cloud, this.initialRestore});
@@ -60,11 +66,15 @@ class _AccountDialogState extends State<AccountDialog> {
       await action();
       if (mounted) _password.clear();
     } on Exception catch (error) {
+      if (!mounted) return;
       _accountError = switch (error) {
         CloudError(code: 'INVALID_CREDENTIALS') => '用户名或密码错误。',
         CloudError(code: 'USERNAME_TAKEN') => '用户名已被使用。',
         CloudError(code: 'INVALID_CREDENTIAL_FORMAT') =>
           '用户名需为 3–32 位字母、数字或下划线，密码至少 12 个字符。',
+        CloudError(code: 'INVALID_AVATAR') => '无法读取这张图片，请换一张重试。',
+        CloudError(code: 'AVATAR_TOO_LARGE') => '请选择小于 10 MB 的图片。',
+        CloudError(status: 401) => '登录已过期，请重新登录。',
         CloudError(status: 429) => '尝试次数过多，请稍后再试。',
         _ => '账号操作失败，请重试。',
       };
@@ -88,6 +98,212 @@ class _AccountDialogState extends State<AccountDialog> {
     );
   }
 
+  Future<void> _chooseAvatar() async {
+    const categories = ['Lorelei', 'Shapes', 'Personas'];
+    final choice = await showAppDialog<({String? asset})>(
+      context: context,
+      builder: (context) => AppDialog(
+        title: const Text('选择头像'),
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 496),
+        content: Center(
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final category in categories)
+                for (var index = 1; index <= 12; index++)
+                  _avatarOption(context, category, index),
+            ],
+          ),
+        ),
+        actions: [
+          FButton(
+            variant: .outline,
+            onPress: () => Navigator.pop(context, (asset: null)),
+            child: const Text('上传头像'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    final asset = choice.asset;
+    if (asset == null) {
+      await _uploadAvatar();
+      return;
+    }
+    await _runAccount(() async {
+      final png = await rootBundle.load(asset);
+      await widget.cloud.updateAvatar(
+        png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+      );
+      if (mounted) showAppToast(context, '头像已更新');
+    });
+  }
+
+  Widget _avatarOption(BuildContext context, String category, int index) {
+    final asset = 'assets/avatars/${category.toLowerCase()}-$index.png';
+    return IconButton(
+      tooltip: '选择 $category 头像 $index',
+      onPressed: () => Navigator.pop(context, (asset: asset)),
+      icon: ClipOval(
+        child: Image.asset(
+          asset,
+          width: 52,
+          height: 52,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _uploadAvatar() => _runAccount(() async {
+    final file = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(
+          label: '图片',
+          extensions: ['png', 'jpg', 'jpeg', 'webp'],
+          uniformTypeIdentifiers: [
+            'public.png',
+            'public.jpeg',
+            'org.webmproject.webp',
+          ],
+        ),
+      ],
+    );
+    if (file == null) return;
+    if (await file.length() >= 10 * 1024 * 1024) {
+      throw const CloudError(413, 'AVATAR_TOO_LARGE');
+    }
+    final source = await file.readAsBytes();
+    final buffer = await ui.ImmutableBuffer.fromUint8List(source);
+    late final ui.Codec codec;
+    try {
+      codec = await ui.instantiateImageCodecWithSize(
+        buffer,
+        getTargetSize: (width, height) {
+          final scale = math.min(1.0, 192 / math.max(width, height));
+          return ui.TargetImageSize(
+            width: math.max(1, (width * scale).round()),
+            height: math.max(1, (height * scale).round()),
+          );
+        },
+      );
+    } on Exception {
+      throw const CloudError(400, 'INVALID_AVATAR');
+    }
+    try {
+      final frame = await codec.getNextFrame();
+      try {
+        final png = await frame.image.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        if (png == null) throw const CloudError(400, 'INVALID_AVATAR');
+        await widget.cloud.updateAvatar(
+          png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+        );
+      } finally {
+        frame.image.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
+    if (mounted) showAppToast(context, '头像已更新');
+  });
+
+  Future<void> _editProfile(_AccountEdit field) async {
+    final saved = await showAppDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _AccountEditor(field: field, cloud: widget.cloud),
+    );
+    if (!mounted) return;
+    setState(() {});
+    if (saved == true) showAppToast(context, '${field.label}已更新');
+  }
+
+  String _maskedPhone(String? phone) {
+    if (phone == null || phone.isEmpty) return '未设置';
+    final hasChinaCode = phone.startsWith('+86') && phone.length == 14;
+    final prefix = hasChinaCode
+        ? '+86 '
+        : phone.startsWith('+')
+        ? '+'
+        : '';
+    final digits = hasChinaCode
+        ? phone.substring(3)
+        : phone.replaceFirst('+', '');
+    final leading = digits.length >= 10 ? digits.substring(0, 3) : '';
+    final trailing = digits.length >= 7
+        ? digits.substring(digits.length - 4)
+        : '';
+    return '$prefix$leading****$trailing';
+  }
+
+  Widget _profile(String username) {
+    final cloud = widget.cloud;
+    final name = cloud.nickname ?? username;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        Center(
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 6, bottom: 6),
+                child: AccountAvatar(
+                  username: name,
+                  bytes: cloud.avatar,
+                  size: 84,
+                ),
+              ),
+              PositionedDirectional(
+                end: 0,
+                bottom: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.theme.colors.card,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: context.theme.colors.border),
+                  ),
+                  child: AppIconButton(
+                    icon: TablerIcons.pencil,
+                    tooltip: '更换头像',
+                    size: .sm,
+                    onPress: _busy ? null : _chooseAvatar,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        FTileGroup(
+          children: [
+            _profileRow(_AccountEdit.nickname, name),
+            _profileRow(_AccountEdit.phone, _maskedPhone(cloud.phone)),
+            _profileRow(_AccountEdit.password),
+          ],
+        ),
+        FButton(
+          variant: .outline,
+          onPress: _busy ? null : () => _runAccount(cloud.signOut),
+          child: const Text('退出登录'),
+        ),
+      ],
+    );
+  }
+
+  FTile _profileRow(_AccountEdit field, [String? detail]) => FTile(
+    title: Text(field.label),
+    details: detail == null
+        ? null
+        : Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+    suffix: const Icon(TablerIcons.chevron_right, size: 16),
+    onPress: _busy ? null : () => _editProfile(field),
+  );
+
   @override
   Widget build(BuildContext context) {
     final username = widget.cloud.username;
@@ -101,14 +317,9 @@ class _AccountDialogState extends State<AccountDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
           children: [
-            if (username != null) ...[
-              FTile(title: const Text('用户名'), details: Text(username)),
-              FButton(
-                variant: .outline,
-                onPress: _busy ? null : () => _runAccount(widget.cloud.signOut),
-                child: const Text('退出登录'),
-              ),
-            ] else ...[
+            if (username != null)
+              _profile(username)
+            else ...[
               AppTextField(
                 controller: _username,
                 enabled: !_busy,
@@ -156,6 +367,162 @@ class _AccountDialogState extends State<AccountDialog> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+enum _AccountEdit {
+  nickname('昵称', '修改昵称'),
+  phone('手机号', '修改手机号'),
+  password('重置密码', '重置密码');
+
+  const _AccountEdit(this.label, this.title);
+
+  final String label;
+  final String title;
+}
+
+class _AccountEditor extends StatefulWidget {
+  const _AccountEditor({required this.field, required this.cloud});
+
+  final _AccountEdit field;
+  final CloudProjects cloud;
+
+  @override
+  State<_AccountEditor> createState() => _AccountEditorState();
+}
+
+class _AccountEditorState extends State<_AccountEditor> {
+  late final _value = TextEditingController(
+    text: switch (widget.field) {
+      _AccountEdit.nickname => widget.cloud.nickname ?? widget.cloud.username,
+      _AccountEdit.phone => widget.cloud.phone,
+      _AccountEdit.password => null,
+    },
+  );
+  final _next = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _value.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    final value = _value.text.trim();
+    final next = _next.text;
+    final validation = switch (widget.field) {
+      _AccountEdit.nickname when value.isEmpty || value.runes.length > 32 =>
+        '请输入 1–32 个字符的昵称。',
+      _AccountEdit.phone
+          when value.isNotEmpty &&
+              !RegExp(r'^\+?[0-9]{7,15}$').hasMatch(value) =>
+        '请输入 7–15 位数字，可带国际区号。',
+      _AccountEdit.password
+          when _value.text.isEmpty ||
+              next.length < 12 ||
+              utf8.encode(next).length > 256 =>
+        '请输入当前密码。新密码至少 12 个字符且不超过 256 字节。',
+      _AccountEdit.password when next != _confirm.text => '两次输入的新密码不一致。',
+      _ => null,
+    };
+    if (validation != null) {
+      setState(() => _error = validation);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await switch (widget.field) {
+        _AccountEdit.nickname => widget.cloud.updateNickname(value),
+        _AccountEdit.phone => widget.cloud.updatePhone(
+          value.isEmpty ? null : value,
+        ),
+        _AccountEdit.password => widget.cloud.changePassword(_value.text, next),
+      };
+      if (mounted) Navigator.pop(context, true);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = switch (error) {
+          CloudError(code: 'CURRENT_PASSWORD_INCORRECT') => '当前密码错误。',
+          CloudError(status: 401) => '登录已过期，请重新登录。',
+          CloudError(status: 429) => '尝试次数过多，请稍后再试。',
+          _ => '保存失败，请重试。',
+        };
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final password = widget.field == _AccountEdit.password;
+    return PopScope(
+      canPop: !_busy,
+      child: AppDialog(
+        title: Text(widget.field.title),
+        canClose: !_busy,
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 400),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            AppTextField(
+              controller: _value,
+              label: password ? '当前密码' : widget.field.label,
+              keyboardType: widget.field == _AccountEdit.phone
+                  ? TextInputType.phone
+                  : null,
+              autofocus: true,
+              obscureText: password,
+              enabled: !_busy,
+              onSubmitted: password ? null : (_) => _save(),
+            ),
+            if (password) ...[
+              AppTextField(
+                controller: _next,
+                label: '新密码',
+                obscureText: true,
+                enabled: !_busy,
+              ),
+              AppTextField(
+                controller: _confirm,
+                label: '确认新密码',
+                obscureText: true,
+                enabled: !_busy,
+                onSubmitted: (_) => _save(),
+              ),
+            ],
+            if (_busy) const FProgress(),
+            if (_error case final error?)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: TextStyle(color: context.theme.colors.error),
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          FButton(
+            variant: .outline,
+            onPress: _busy ? null : () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          FButton(onPress: _busy ? null : _save, child: const Text('保存')),
+        ],
       ),
     );
   }

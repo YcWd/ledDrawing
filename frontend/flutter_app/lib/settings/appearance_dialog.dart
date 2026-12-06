@@ -122,9 +122,13 @@ class AppearanceDialog extends StatelessWidget {
       context: context,
       builder: (dialog) => AppDialog(
         title: const Text('自定强调色'),
-        content: ColorPicker(
-          initial: appearance.value.accent ?? context.theme.colors.primary,
-          onPicked: (color) => Navigator.pop(dialog, color),
+        content: SizedBox(
+          width: 450,
+          child: ColorPicker(
+            initial: appearance.value.accent ?? context.theme.colors.primary,
+            enableOpacity: false,
+            onPicked: (color) => Navigator.pop(dialog, color),
+          ),
         ),
       ),
     );

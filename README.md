@@ -94,21 +94,22 @@ npm test
 ## 目录
 
 - `frontend/` 存放 Flutter 桌面应用、Electron 工具和 Cloudflare Pages 官网。
-- `backend/` 存放 Cloudflare Worker、D1 迁移、部署脚本和后端测试。
+- Cloudflare Worker、D1 迁移和 API 测试位于独立的 [ledDrawing-backend](https://github.com/YcWd/ledDrawing-backend) 仓库。
+- 网页管理后台位于 [ledDrawing-admin](https://github.com/YcWd/ledDrawing-admin)。[官网部署说明](frontend/site/README.md) 包含后台构建产物的接入方式。
 - 根目录维护跨模块文档和 GitHub Actions。
 
 - `.tmp/` 用于开发临时文件、调试日志和临时测试产物。Git 只保留目录占位文件。
 - `frontend/flutter_app/test/` 存放 Flutter 单元与组件测试，`frontend/flutter_app/integration_test/` 存放 Flutter 集成测试。
-- `backend/test/` 存放 Cloudflare 后端测试。`frontend/tests/` 继续存放现有 Node.js / Electron 测试和测试样本。
+- `frontend/tests/` 存放 Node.js / Electron 测试和测试样本。
 - `frontend/electron/`：窗口、隔离的 preload 与本地保存。
 - `frontend/src/model.mjs`：参数校验和理论用钢量计算。
 - `frontend/src/drawing.mjs`：共用的独立 SVG 图纸生成器。
 - `frontend/src/app.mjs`：表单、预览与 PNG 栅格化。
 - `frontend/src/workspace.mjs`：工作台切换。
 - `frontend/src/effect/`：效果工具场景模型、曲面纹理合成、三栏界面与视频导出。
-- `frontend/demo.svg`：用户提供的参考图，原样保留。
+- `frontend/site/demo.svg`：官网使用的参考图。
 
-开发机可以跨项目共用 Flutter/Dart 和 Node.js SDK。项目依赖及其版本由各模块的清单和锁文件管理。现有 Electron 依赖使用 `frontend/package-lock.json`，Flutter 使用 `frontend/flutter_app/pubspec.lock`。后端在 `backend/` 单独管理 Wrangler 和测试依赖的版本。
+开发机可以跨项目共用 Flutter/Dart 和 Node.js SDK。项目依赖及其版本由各模块的清单和锁文件管理。现有 Electron 依赖使用 `frontend/package-lock.json`，Flutter 使用 `frontend/flutter_app/pubspec.lock`。
 
 Flutter 桌面端以 Flutter 3.50.1 stable 为开发和 Windows 构建基准。使用独立 SDK 时，将该版本的 `bin` 放在当前终端的 `PATH` 最前面。进入 `frontend/flutter_app` 后运行 `flutter --version` 和 `flutter pub get`。
 

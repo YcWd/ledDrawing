@@ -18,6 +18,7 @@ import 'settings/appearance.dart';
 import 'settings/appearance_dialog.dart';
 import 'settings/menu.dart';
 import 'settings/screen.dart';
+import 'settings/shortcuts.dart';
 import 'theme.dart';
 
 /// 本地版本号。与 pubspec.yaml 的 version 保持一致，发版时同步更新。
@@ -43,7 +44,9 @@ enum _Tool {
 }
 
 class LedApp extends StatefulWidget {
-  const LedApp({super.key});
+  const LedApp({super.key, this.cloud});
+
+  final CloudProjects? cloud;
 
   @override
   State<LedApp> createState() => _LedAppState();
@@ -90,6 +93,9 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   final _appearancePreferences = const AppearancePreferences();
   Future<void> _appearanceWrites = Future<void>.value();
   bool _appearanceChanged = false;
+  final _shortcutPreferences = const EditShortcutPreferences();
+  EditShortcuts _editShortcuts = defaultEditShortcuts;
+  bool _shortcutsChanged = false;
   final _toolHistory = [_Tool.drawing];
   int _toolHistoryIndex = 0;
   bool _sidebarCollapsed = false;
@@ -97,8 +103,8 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   bool get _useFlatWorkspace => _sidebarCollapsed && !_settingsOpen;
   bool _settingsOpen = false;
   bool _settingsMenuOpen = false;
-  Future<void>? _menuAccountRestore;
-  final _cloud = CloudProjects();
+  Future<void>? _accountRestore;
+  late final _cloud = widget.cloud ?? CloudProjects();
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _drawingKey = GlobalKey<DrawingScreenState>();
   bool _maximized = false;
@@ -113,7 +119,9 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _cloud.owner.addListener(_onAccountChanged);
     if (Platform.isMacOS) {
+      _accountRestore = _restoreCloudAccount();
       _desktopChannel.setMethodCallHandler((call) async {
         if (call.method == 'openSettings') _openSettings();
       });
@@ -124,6 +132,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
       });
     }
     unawaited(_restoreAppearance());
+    unawaited(_restoreEditShortcuts());
     _updateSub = Updater.instance.results.listen(_onUpdateResult);
     // 启动后静默检测一次新版本（延迟 2 秒，避免抢占首帧）。
     _updateTimer = Timer(
@@ -134,6 +143,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _cloud.owner.removeListener(_onAccountChanged);
     if (Platform.isMacOS) _desktopChannel.setMethodCallHandler(null);
     _toolTransition.dispose();
     _appearance.dispose();
@@ -229,23 +239,45 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
     }
   }
 
+  Future<void> _restoreEditShortcuts() async {
+    try {
+      final value = await _shortcutPreferences.read();
+      if (mounted && !_shortcutsChanged) setState(() => _editShortcuts = value);
+    } on Exception catch (error) {
+      debugPrint('Could not read shortcuts: $error');
+    }
+  }
+
+  Future<void> _saveEditShortcuts(EditShortcuts value) async {
+    await _shortcutPreferences.write(value);
+    if (!mounted) return;
+    setState(() {
+      _shortcutsChanged = true;
+      _editShortcuts = value;
+    });
+  }
+
   void _openSettings() => _setSettingsMenuOpen(!_settingsMenuOpen);
+
+  void _onAccountChanged() {
+    if (mounted) setState(() {});
+  }
 
   void _setSettingsMenuOpen(bool open) {
     if (_settingsOpen || open == _settingsMenuOpen) return;
     setState(() => _settingsMenuOpen = open);
-    if (open && _cloud.userId == null && _menuAccountRestore == null) {
-      _menuAccountRestore = _restoreMenuAccount();
+    if (open && _cloud.userId == null && _accountRestore == null) {
+      _accountRestore = _restoreCloudAccount();
     }
   }
 
-  Future<void> _restoreMenuAccount() async {
+  Future<void> _restoreCloudAccount() async {
     try {
       await _cloud.restore();
     } on Exception catch (error) {
-      debugPrint('Could not restore menu account: $error');
+      debugPrint('Could not restore cloud account: $error');
     } finally {
-      _menuAccountRestore = null;
+      _accountRestore = null;
       if (mounted) setState(() {});
     }
   }
@@ -480,37 +512,6 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                       selected: _tool == tool,
                       onPress: () => _switch(tool),
                     ),
-                  const Spacer(),
-                  SettingsMenu(
-                    username: _cloud.username,
-                    version: kAppVersion,
-                    open: _settingsMenuOpen,
-                    onOpenChange: _setSettingsMenuOpen,
-                    onAccount: () => _showSettingsDialog(
-                      (_) => AccountDialog(
-                        cloud: _cloud,
-                        initialRestore: _menuAccountRestore,
-                      ),
-                    ),
-                    onAppearance: () => _showSettingsDialog(
-                      (_) => AppearanceDialog(
-                        appearance: _appearance,
-                        onChanged: _changeAppearance,
-                      ),
-                    ),
-                    onAbout: () => _showSettingsDialog(
-                      (_) => AppAboutDialog(
-                        version: kAppVersion,
-                        updateActivity: _updateActivity,
-                        onCheckUpdate: _checkUpdate,
-                      ),
-                    ),
-                    onCheckUpdate: () {
-                      _setSettingsMenuOpen(false);
-                      unawaited(_checkUpdate());
-                    },
-                    onSignOut: _cloud.userId == null ? null : _signOutFromMenu,
-                  ),
                 ],
               ),
             ),
@@ -519,6 +520,44 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
       ),
     );
   }
+
+  Widget _settingsEntry() => SizedBox(
+    width: 44,
+    child: SettingsMenu(
+      username: _cloud.username,
+      avatar: _cloud.avatar,
+      version: kAppVersion,
+      open: _settingsMenuOpen,
+      onOpenChange: _setSettingsMenuOpen,
+      onAccount: () => _showSettingsDialog(
+        (_) => AccountDialog(cloud: _cloud, initialRestore: _accountRestore),
+      ),
+      onAppearance: () => _showSettingsDialog(
+        (_) => AppearanceDialog(
+          appearance: _appearance,
+          onChanged: _changeAppearance,
+        ),
+      ),
+      onShortcuts: () => _showSettingsDialog(
+        (_) => EditShortcutsDialog(
+          value: _editShortcuts,
+          save: _saveEditShortcuts,
+        ),
+      ),
+      onAbout: () => _showSettingsDialog(
+        (_) => AppAboutDialog(
+          version: kAppVersion,
+          updateActivity: _updateActivity,
+          onCheckUpdate: _checkUpdate,
+        ),
+      ),
+      onCheckUpdate: () {
+        _setSettingsMenuOpen(false);
+        unawaited(_checkUpdate());
+      },
+      onSignOut: _cloud.userId == null ? null : _signOutFromMenu,
+    ),
+  );
 
   Widget _buildWorkspace(BuildContext context, BoxConstraints constraints) {
     final availableWidth = constraints.maxWidth - _toolRailWidth;
@@ -562,11 +601,19 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                     children: [
                       ExcludeFocus(
                         excluding: _tool != _Tool.drawing,
-                        child: DrawingScreen(key: _drawingKey, cloud: _cloud),
+                        child: DrawingScreen(
+                          key: _drawingKey,
+                          active: _tool == _Tool.drawing,
+                          cloud: _cloud,
+                        ),
                       ),
                       ExcludeFocus(
                         excluding: _tool != _Tool.video,
-                        child: EffectScreen(active: _tool == _Tool.video),
+                        child: EffectScreen(
+                          active: _tool == _Tool.video,
+                          editShortcuts: _editShortcuts,
+                          cloud: _cloud,
+                        ),
                       ),
                       ExcludeFocus(
                         excluding: _tool != _Tool.quote,
@@ -582,6 +629,11 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                 ),
               ),
             ],
+          ),
+          PositionedDirectional(
+            start: (_toolRailWidth - 44) / 2,
+            bottom: 6,
+            child: _settingsEntry(),
           ),
           const Positioned(
             left: 0,

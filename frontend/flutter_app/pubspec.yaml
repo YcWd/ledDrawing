@@ -20,6 +20,7 @@ dependencies:
   forui: 0.28.0
   material_ui: ^1.12.0
   flutter_pas_tabler_icons: ^3.44.0+1
+  flex_color_picker: ^4.0.0
 
 dev_dependencies:
   flutter_test:
@@ -33,6 +34,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/avatars/
   fonts:
     - family: NotoSansSC
       fonts:

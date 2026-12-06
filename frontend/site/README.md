@@ -49,14 +49,13 @@ Flutter App 启动
 
 ## Cloudflare Pages 部署
 
-现有 Direct Upload 项目为 `led-drawing`。从仓库根目录执行：
+现有 Direct Upload 项目为 `led-drawing`。先从 [Admin 仓库](https://github.com/YcWd/ledDrawing-admin) 检出要发布的提交并执行构建，再从本仓库根目录运行。命令需要 Wrangler 4，并使用现有 Cloudflare 项目权限。
 
 ```bash
-npm --prefix backend ci
-npm --prefix backend run deploy:pages -- --branch main
+ADMIN_DIST=../ledDrawing-admin/apps/web-ele/dist sh frontend/site/deploy.sh --branch main
 ```
 
-部署脚本上传官网和 Pages Functions。安装包由 `dl.dazit.top` 提供，`frontend/site/downloads/` 的本地副本不随 Pages 上传。发布安装包先更新下载服务，再更新 `latest.json` 并部署 Pages。需要查看 Worker、D1 和 API 的接续信息时，见[开发接续说明](../../docs/development.md)。
+部署脚本上传官网、Pages Functions 和 Admin 构建产物。后台入口为 `/admin/`，API 请求通过 `/api/v1` 转到 Worker。安装包由 `dl.dazit.top` 提供，`frontend/site/downloads/` 的本地副本不随 Pages 上传。发布安装包先更新下载服务，再更新 `latest.json` 并部署 Pages。需要查看 Worker、D1 和 API 的接续信息时，见[后端仓库](https://github.com/YcWd/ledDrawing-backend)。
 
 ### 绑定自定义域名 led.dazit.top
 
