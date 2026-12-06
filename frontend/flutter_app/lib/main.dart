@@ -22,7 +22,7 @@ import 'settings/shortcuts.dart';
 import 'theme.dart';
 
 /// 本地版本号。与 pubspec.yaml 的 version 保持一致，发版时同步更新。
-const String kAppVersion = '1.3.1';
+const String kAppVersion = '1.3.4';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
