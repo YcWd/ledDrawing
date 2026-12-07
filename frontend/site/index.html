@@ -4,261 +4,115 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>屏构 · LED 钢结构绘图、效果图视频与报价</title>
-  <link rel="icon" type="image/png" href="/assets/screenframe-icon.png" />
+  <link rel="icon" type="image/png" href="/assets/screenframe-icon.png?v=72e5af277807" />
   <meta name="description" content="屏构是面向 LED 显示屏工程的桌面工具，支持钢结构与电源连接图、多屏效果图和视频合成，以及在线报价。" />
-  <meta name="theme-color" content="#0e0d2e" />
-  <style>
-    :root {
-      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
-              "Helvetica Neue", "Microsoft YaHei", sans-serif;
-      --display: -apple-system, BlinkMacSystemFont, "SF Pro Display",
-              "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
-      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
-      --ink: #fff;
-      --ink-2: rgba(255,255,255,.82);
-      --ink-3: rgba(255,255,255,.62);
-      --ink-4: rgba(255,255,255,.42);
-      --hair: rgba(255,255,255,.14);
-      --wall: #0e0d2e;
-      --accent: #0a7aff;
-      color-scheme: dark;
-    }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    html, body { margin: 0; }
-    body {
-      font-family: var(--font); color: var(--ink); background: var(--wall);
-      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-      overflow-x: hidden;
-    }
-    body::before {
-      content: ""; position: fixed; top: 0; left: 0; right: 0;
-      height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
-      background:
-        radial-gradient(120% 80% at 50% -10%, #2a3a8a 0%, transparent 55%),
-        radial-gradient(90% 60% at 80% 110%, #1a1a4e 0%, transparent 60%),
-        radial-gradient(70% 50% at 10% 100%, #241a5c 0%, transparent 55%),
-        linear-gradient(180deg, #141138 0%, #0e0d2e 60%, #0b0a24 100%);
-    }
-    body::after {
-      content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-      opacity: .03;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    }
-    a { color: inherit; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-
-    /* 导航 */
-    header {
-      position: sticky; top: 0; z-index: 50;
-      background: rgba(14,13,46,.65);
-      -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
-      border-bottom: 1px solid var(--hair);
-    }
-    .nav-inner { display: flex; align-items: center; height: 60px; gap: 28px; }
-    .logo { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; text-decoration: none; white-space: nowrap; }
-    .logo-mark { width: 34px; height: 34px; display: block; }
-    .nav-links { margin-left: auto; display: flex; align-items: center; gap: 24px; }
-    .nav-links a { color: var(--ink-2); font-size: 14px; text-decoration: none; transition: color .15s; }
-    .nav-links a:hover { color: var(--ink); }
-
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      height: 44px; padding: 0 22px; border-radius: 999px;
-      font: 600 15px/1 var(--font); text-decoration: none; white-space: nowrap;
-      transition: transform .15s ease, filter .15s ease;
-    }
-    a:focus-visible, summary:focus-visible { outline: 2px solid #9ccaff; outline-offset: 4px; }
-    .btn:hover { transform: translateY(-1px); }
-    .btn.primary { background: #fff; color: #16093f; }
-    .btn.primary:hover { filter: brightness(.94); }
-    .btn.glass {
-      background: rgba(255,255,255,.14); color: #fff;
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,.2);
-      -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-    }
-    .btn.glass:hover { background: rgba(255,255,255,.2); }
-    .btn .glyph { font-size: 17px; }
-
-    /* 首屏 */
-    .hero { padding: 72px 0 56px; text-align: center; }
-    h1 {
-      font-family: var(--display); font-size: clamp(40px, 6.5vw, 68px);
-      line-height: 1.05; letter-spacing: -.03em; font-weight: 700; margin: 0 auto 18px; max-width: 20ch;
-    }
-    .hero-sub { font-size: 18px; line-height: 1.55; color: var(--ink-2); max-width: 50ch; text-wrap: balance; margin: 0 auto 32px; }
-    .hero-cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
-    /* 首屏工作台截图 */
-    .hero-shot {
-      margin-top: 56px; position: relative; border-radius: 16px; overflow: hidden;
-      box-shadow: 0 40px 90px -20px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.22),
-                  0 0 60px -10px rgba(42,58,138,.5);
-    }
-    .hero-shot img { width: 100%; height: auto; display: block; }
-    /* 特性区：标题居中，图大而紧凑 */
-    section[id] { scroll-margin-top: 76px; }
-    .feature { padding: 56px 0; }
-    .feature-head { text-align: center; margin-bottom: 40px; }
-    .feature-head h2 { font-family: var(--display); font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -.02em; font-weight: 700; margin: 0 0 14px; }
-    .feature-row { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; margin-top: 48px; }
-    .feature-row.reverse { direction: rtl; }
-    .feature-row.reverse > * { direction: ltr; }
-    .feature-text h3 { font-family: var(--display); font-size: clamp(22px, 3vw, 30px); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; margin: 0 0 14px; }
-    .feature-text p { color: var(--ink-2); font-size: 15.5px; line-height: 1.65; margin: 0; }
-    /* 工作台截图 */
-    .shot-ui { border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -18px rgba(0,0,0,.6), 0 0 0 1px var(--hair); }
-    .shot-ui img { width: 100%; height: auto; display: block; }
-
-    /* 下载卡片 */
-    .download { padding: 72px 0; }
-    .download-card {
-      text-align: center; padding: 52px 40px; border-radius: 24px;
-      background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px var(--hair);
-      -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5);
-    }
-    .download-card h2 { font-family: var(--display); font-size: clamp(28px, 4vw, 38px); letter-spacing: -.02em; margin: 0 0 12px; font-weight: 700; }
-    .download-card .ver { font-family: var(--mono); color: #34d399; font-size: 15px; margin-bottom: 18px; }
-    .download-card p { color: var(--ink-2); max-width: 50ch; margin: 0 auto 30px; line-height: 1.65; }
-    .download-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
-    .download-meta { margin-top: 24px; font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
-
-    /* FAQ */
-    .faq { padding: 32px 0 88px; }
-    .faq h2 { font-family: var(--display); text-align: center; font-size: clamp(26px, 3.6vw, 34px); letter-spacing: -.02em; margin: 0 0 36px; }
-    .faq-item { border-top: 1px solid var(--hair); padding: 18px 4px; }
-    .faq-item:last-child { border-bottom: 1px solid var(--hair); }
-    .faq-item summary { cursor: pointer; list-style: none; font-weight: 600; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-    .faq-item summary::-webkit-details-marker { display: none; }
-    .faq-item summary::after { content: "+"; font-family: var(--mono); font-size: 20px; color: var(--ink-3); transition: transform .2s; flex: none; }
-    .faq-item[open] summary::after { transform: rotate(45deg); }
-    .faq-item p { color: var(--ink-2); line-height: 1.65; margin: 12px 0 0; font-size: 14.5px; }
-
-    footer { border-top: 1px solid var(--hair); padding: 44px 0; color: var(--ink-3); font-size: 13px; }
-    footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-    footer .mono { font-family: var(--mono); letter-spacing: .02em; }
-
-    .reveal { opacity: 0; transform: translateY(22px); }
-    .reveal.in { opacity: 1; transform: none; transition: opacity .6s cubic-bezier(.16,1,.3,1), transform .6s cubic-bezier(.16,1,.3,1); }
-    .reveal.d1 { transition-delay: 70ms; }
-    .reveal.d2 { transition-delay: 140ms; }
-
-    @media (prefers-reduced-motion: reduce) {
-      * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-      .reveal { opacity: 1; transform: none; }
-    }
-    @media (max-width: 800px) {
-      .feature-row, .feature-row.reverse { grid-template-columns: 1fr; gap: 28px; direction: ltr; }
-      .feature-row.reverse > * { direction: ltr; }
-      .nav-links a.hide-sm { display: none; }
-      .hero { padding-top: 56px; }
-      .hero-shot { margin-top: 36px; }
-      .download-card { padding: 36px 20px; }
-    }
-  </style>
+  <meta name="theme-color" content="#f8f8f6" />
+  <link rel="stylesheet" href="/site.css" />
 </head>
 <body>
-
-  <header>
+  <header class="site-header">
     <div class="wrap nav-inner">
-      <a href="/" class="logo"><img class="logo-mark" src="/assets/screenframe-icon.png" width="34" height="34" alt="" /><span>屏构</span></a>
-      <nav class="nav-links" aria-label="主导航">
-        <a href="#features" class="hide-sm">功能</a>
-        <a href="#faq" class="hide-sm">常见问题</a>
-        <a href="#download" class="btn primary">免费下载</a>
+      <a href="/" class="logo"><img src="/assets/screenframe-icon.png?v=72e5af277807" width="34" height="34" alt="" />屏构</a>
+      <nav aria-label="主导航">
+        <a href="#features">功能</a>
+        <a href="#faq">常见问题</a>
       </nav>
     </div>
   </header>
 
   <main>
-    <section class="hero">
-      <div class="wrap">
-        <h1 class="reveal">LED 工程绘图、<br />效果图与报价</h1>
-        <p class="hero-sub reveal d1">按模组尺寸生成钢结构图和电源连接图，合成多屏效果图与视频，按在线商品目录生成报价。</p>
-        <div class="hero-cta reveal d2">
-          <a href="#download" class="btn primary">免费下载<span class="glyph" aria-hidden="true">↓</span></a>
-          <a href="#features" class="btn glass">查看功能</a>
-        </div>
-      </div>
-      <div class="wrap">
-        <div class="hero-shot reveal d2">
-          <img src="/assets/workspace-drawing-134.webp" alt="屏构绘图工作台，左侧是模组和管材参数，中间是带尺寸标注的图纸，右侧是用钢量汇总" width="2040" height="1320" fetchpriority="high" />
-        </div>
-      </div>
-    </section>
-
-    <section class="feature" id="features">
-      <div class="wrap">
-        <div class="feature-head reveal"><h2>三个工作台</h2></div>
-
-        <div class="feature-row reveal">
-          <div class="feature-text">
-            <h3>钢结构绘图</h3>
-            <p>设置模组尺寸、行列和管材，生成模组排列图、钢结构图和电源连接图。按带载数量与功率分组，查看用钢量、供电容量与标称功耗，导出 PNG、SVG 或 PDF。</p>
-          </div>
-          <div class="shot-ui"><img src="/assets/workspace-power-134.webp" alt="绘图工作台中的电源连接图，显示供电分区和布线路径" width="2040" height="1320" loading="lazy" /></div>
-        </div>
-
-        <div class="feature-row reverse reveal">
-          <div class="feature-text">
-            <h3>效果图与视频</h3>
-            <p>在背景图上布置最多 8 个独立屏体，添加图片、视频或文字。调整透视、弧度和网格变形，导出 PNG 效果图或 MP4、WebM 视频。</p>
-          </div>
-          <div class="shot-ui"><img src="/assets/workspace-video-134.webp" alt="视频工作台的屏体画布与编辑面板" width="2040" height="1320" loading="lazy" /></div>
-        </div>
-
-        <div class="feature-row reveal">
-          <div class="feature-text">
-            <h3>报价</h3>
-            <p>按在线目录选择模组、设备与辅材，生成报价明细。登录后可保存或继续编辑报价记录，并导出 Excel 报价表。</p>
-          </div>
-          <div class="shot-ui"><img src="/assets/workspace-quote-134.webp" alt="报价工作台的报价预览与参数面板" width="2040" height="1320" loading="lazy" /></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="download" id="download">
-      <div class="wrap">
-        <div class="download-card reveal">
-          <h2>下载屏构</h2>
-          <div class="ver">当前版本 v1.3.5 · 免费使用</div>
-          <p>Windows 运行 EXE 安装程序。macOS 打开 DMG，把屏构拖到「应用程序」。</p>
-          <div class="download-btns">
-            <a class="btn primary" href="https://dl.dazit.top/LED-Structure-Setup-1.3.5.exe" download>Windows 下载<span class="glyph" aria-hidden="true">↓</span></a>
-            <a class="btn glass" href="https://dl.dazit.top/LED-Structure-1.3.5.dmg" download>macOS 下载<span class="glyph" aria-hidden="true">↓</span></a>
-          </div>
-          <div class="download-meta">
-            <span>Windows x64 · 约 25.7 MB</span>
-            <span>macOS 12+（Apple 芯片与 Intel）· 约 50.9 MB</span>
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">LED 工程绘图<br />效果图与报价</h1>
+        <div class="hero-details">
+          <p>生成钢结构图与电源连接图，预览多屏效果，按商品目录生成报价。</p>
+          <div class="actions">
+            <a href="#download" class="button primary">免费下载 <span aria-hidden="true">↓</span></a>
+            <a href="#features" class="button secondary">查看功能 <span aria-hidden="true">↘</span></a>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="faq" id="faq">
-      <div class="wrap">
-        <h2>常见问题</h2>
+    <section class="workspace wrap" id="features" aria-label="工作台预览">
+      <fieldset class="preview">
+        <legend class="sr-only">切换工作台预览</legend>
+        <input class="sr-only" type="radio" name="workspace" id="drawing" checked />
+        <input class="sr-only" type="radio" name="workspace" id="power" />
+        <input class="sr-only" type="radio" name="workspace" id="video" />
+        <input class="sr-only" type="radio" name="workspace" id="quote" />
+        <div class="preview-controls">
+          <label for="drawing">钢结构绘图</label>
+          <label for="power">电源连接</label>
+          <label for="video">效果图与视频</label>
+          <label for="quote">报价</label>
+        </div>
+
+        <div class="preview-stage">
+          <figure class="drawing">
+            <div class="preview-image">
+              <img src="/assets/workspace-drawing-134.webp" alt="绘图工作台的模组参数、钢结构尺寸图和用钢量汇总" width="2040" height="1320" fetchpriority="high" />
+            </div>
+            <figcaption>按模组尺寸和管材规格生成排列图与钢结构图，查看用钢量，导出 PNG、SVG 或 PDF。</figcaption>
+          </figure>
+          <figure class="power">
+            <div class="preview-image">
+              <img src="/assets/workspace-power-134.webp" alt="电源连接工作区的供电分区和布线路径" width="2040" height="1320" loading="lazy" />
+            </div>
+            <figcaption>按带载数量与功率分组，生成电源连接图，查看供电容量与标称功耗。</figcaption>
+          </figure>
+          <figure class="video">
+            <div class="preview-image">
+              <img src="/assets/workspace-video-134.webp" alt="视频工作台上的多屏画布与编辑面板" width="2040" height="1320" loading="lazy" />
+            </div>
+            <figcaption>在背景图中布置最多 8 个屏体，加入图片、视频或文字。调整透视、弧度和网格，导出 PNG、MP4 或 WebM。</figcaption>
+          </figure>
+          <figure class="quote">
+            <div class="preview-image">
+              <img src="/assets/workspace-quote-134.webp" alt="报价工作台上的商品参数与报价单预览" width="2040" height="1320" loading="lazy" />
+            </div>
+            <figcaption>从在线目录选择模组、设备和辅材。登录后可保存、编辑报价，并导出 Excel。</figcaption>
+          </figure>
+        </div>
+      </fieldset>
+
+    </section>
+
+    <section class="download" id="download" aria-labelledby="download-title">
+      <div class="wrap download-layout">
+        <div>
+          <h2 id="download-title">下载屏构</h2>
+          <p>v1.3.5 · 免费使用</p>
+        </div>
+        <div class="platforms">
+          <a href="https://dl.dazit.top/LED-Structure-Setup-1.3.5.exe" download>
+            <strong>Windows 下载</strong><span class="arrow" aria-hidden="true">↓</span>
+            <span class="platform-meta">x64 · EXE · 约 25.7 MB</span>
+          </a>
+          <a href="https://dl.dazit.top/LED-Structure-1.3.5.dmg" download>
+            <strong>macOS 下载</strong><span class="arrow" aria-hidden="true">↓</span>
+            <span class="platform-meta">macOS 12+ · Apple 芯片与 Intel · DMG · 约 50.9 MB</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq wrap" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">常见问题</h2>
+      <div class="faq-list">
         <div class="faq-item"><details><summary>哪些功能需要联网？</summary><p>绘图、效果图编辑和视频导出可离线使用。在线报价需要联网，保存报价记录和使用云端项目需要登录。</p></details></div>
         <div class="faq-item"><details><summary>图纸、视频和项目会上传吗？</summary><p>图纸与视频在本机生成。选择使用云端项目时，应用会同步该项目。报价通过在线服务计算，已保存的报价可在登录后查看。</p></details></div>
         <div class="faq-item"><details><summary>怎样检查更新？</summary><p>屏构会在启动时检查更新，也可在左下角设置菜单选择「检查更新」。</p></details></div>
+        <div class="faq-item"><details><summary>怎样安装屏构？</summary><p>Windows 下载后运行 EXE 安装程序。macOS 打开 DMG 后，将屏构拖到「应用程序」。</p></details></div>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="wrap">
-      <span class="mono">屏构 · LED Structure Studio</span>
+    <div class="wrap footer-inner">
+      <a href="/" class="logo"><img src="/assets/screenframe-icon.png?v=72e5af277807" width="28" height="28" alt="" />屏构</a>
       <span>© 2026</span>
     </div>
   </footer>
-
-  <script>
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach(e => {
-        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.1 });
-    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
-    document.querySelectorAll('.hero .reveal').forEach(el => el.classList.add('in'));
-  </script>
 </body>
 </html>

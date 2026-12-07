@@ -232,11 +232,13 @@ class PanelCard extends StatelessWidget {
     super.key,
     required this.title,
     this.trailing,
+    this.padding = const EdgeInsets.all(16),
     required this.children,
   });
 
   final String title;
   final Widget? trailing;
+  final EdgeInsetsGeometry padding;
   final List<Widget> children;
 
   @override
@@ -244,7 +246,7 @@ class PanelCard extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 12),
     child: FCard(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: padding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
@@ -444,6 +446,7 @@ class SelectField<T> extends StatelessWidget {
     required this.items,
     this.icons = const {},
     required this.onChanged,
+    this.disabledReason,
   });
 
   final String? label;
@@ -452,27 +455,74 @@ class SelectField<T> extends StatelessWidget {
   final Map<T, String> items;
   final Map<T, IconData> icons;
   final ValueChanged<T?>? onChanged;
+  final String? disabledReason;
 
   @override
-  Widget build(BuildContext context) => FSelect<T>.rich(
-    label: _formLabel(label, isRequired: isRequired, badge: '必选'),
-    enabled: onChanged != null && items.isNotEmpty,
-    control: FSelectControl.lifted(
-      value: items.containsKey(value) ? value : null,
-      onChange: (next) => onChanged?.call(next),
-    ),
-    format: (value) => items[value] ?? '',
-    children: [
-      for (final entry in items.entries)
-        FSelectItem<T>(
-          value: entry.key,
-          prefix: switch (icons[entry.key]) {
-            final icon? => ExcludeSemantics(child: Icon(icon, size: 16)),
-            null => null,
-          },
-          title: Text(entry.value, overflow: TextOverflow.ellipsis),
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null && items.isNotEmpty;
+    final select = FSelect<T>.rich(
+      label: _formLabel(label, isRequired: isRequired, badge: '必选'),
+      enabled: enabled,
+      control: FSelectControl.lifted(
+        value: items.containsKey(value) ? value : null,
+        onChange: (next) => onChanged?.call(next),
+      ),
+      format: (value) => items[value] ?? '',
+      children: [
+        for (final entry in items.entries)
+          FSelectItem<T>(
+            value: entry.key,
+            prefix: switch (icons[entry.key]) {
+              final icon? => ExcludeSemantics(child: Icon(icon, size: 16)),
+              null => null,
+            },
+            title: Text(entry.value, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+    );
+    final reason = disabledReason;
+    return !enabled && reason != null
+        ? _DisabledSelectHint(message: reason, child: select)
+        : select;
+  }
+}
+
+class _DisabledSelectHint extends StatefulWidget {
+  const _DisabledSelectHint({required this.message, required this.child});
+
+  final String message;
+  final Widget child;
+
+  @override
+  State<_DisabledSelectHint> createState() => _DisabledSelectHintState();
+}
+
+class _DisabledSelectHintState extends State<_DisabledSelectHint> {
+  final _tooltip = GlobalKey<TooltipState>();
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    descendantsAreFocusable: false,
+    onFocusChange: (focused) {
+      if (focused) _tooltip.currentState?.ensureTooltipVisible();
+    },
+    child: Builder(
+      builder: (context) => Tooltip(
+        key: _tooltip,
+        message: widget.message,
+        triggerMode: TooltipTriggerMode.tap,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Focus.of(context).hasPrimaryFocus
+                ? Border.all(color: context.theme.colors.primary)
+                : null,
+          ),
+          child: widget.child,
         ),
-    ],
+      ),
+    ),
   );
 }
 

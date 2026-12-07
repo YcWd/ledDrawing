@@ -24,7 +24,7 @@ import 'settings/shortcuts.dart';
 import 'theme.dart';
 
 /// 本地版本号。与 pubspec.yaml 的 version 保持一致，发版时同步更新。
-const String kAppVersion = '1.3.5';
+const String kAppVersion = '1.3.6';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -393,12 +393,19 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   }
 
   Future<void> _signOutFromMenu() async {
+    final owner = _cloud.userId;
+    final context = _navigatorKey.currentContext;
     _setSettingsMenuOpen(false);
+    if (owner == null ||
+        context == null ||
+        !await confirmAccountSignOut(context)) {
+      return;
+    }
+    if (!mounted || owner != _cloud.userId) return;
     try {
       await _cloud.signOut();
     } on Exception {
-      final context = _navigatorKey.currentContext;
-      if (context != null && context.mounted) {
+      if (context.mounted) {
         showAppToast(context, '退出登录失败', error: true);
       }
     } finally {

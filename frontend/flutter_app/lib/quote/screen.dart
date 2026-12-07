@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -18,6 +19,7 @@ import '../widgets/workbench.dart';
 import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
 import '../services/record_storage.dart';
+import 'calculation.dart';
 import 'custom_catalog.dart';
 import 'receiver_diagram.dart';
 import 'report.dart';
@@ -138,6 +140,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
   }
 
   _Json? _result;
+  String? _calculationHash;
+  ({String inputHash, int totalFen})? _staleQuote;
   _Json? _submitted;
   _Json? _saved;
   _Json? _saveBody;
@@ -161,6 +165,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
   String? _resultOwner;
   String? _accountOwner;
   bool _loading = false;
+  bool _refreshingCatalog = false;
+  int _catalogRequest = 0;
+  String? _catalogRequestOwner;
   bool _working = false;
   bool _attemptedSessionRestore = false;
   bool _formEdited = false;
@@ -198,9 +205,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     }
     if (widget.active && (ownerChanged || !oldWidget.active)) {
       _scheduleHistory();
-    }
-    if (widget.active && !oldWidget.active) {
-      if (_catalog == null) _scheduleLoad();
+      _scheduleLoad();
     }
   }
 
@@ -209,7 +214,17 @@ class _QuoteScreenState extends State<QuoteScreen> {
     bool missing(String? id, Iterable<Object?> ids) =>
         id != null && id.startsWith('local-') && !ids.contains(id);
 
-    var changed = false;
+    final previousSelection = previous
+        .including(_savedCustomCatalog)
+        .forSelection(_sku, _controlBrand, _powerBrand);
+    final currentSelection = _customCatalog.forSelection(
+      _sku,
+      _controlBrand,
+      _powerBrand,
+    );
+    var changed =
+        quoteCalculationHash({'selection': previousSelection}) !=
+        quoteCalculationHash({'selection': currentSelection});
     if (missing(_brand, _moduleBrands().keys)) {
       _brand = null;
       changed = true;
@@ -244,7 +259,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
 
   void _scheduleLoad() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _catalog == null && !_loading) unawaited(_loadCatalog());
+      if (!mounted || !widget.active) return;
+      unawaited(_restoreQuoteSession());
+      unawaited(_loadCatalog(background: true));
     });
   }
 
@@ -270,6 +287,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   void _invalidate() {
     _revision++;
     _result = null;
+    _calculationHash = null;
     _generatedAt = null;
     _submitted = null;
     _saved = null;
@@ -284,6 +302,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
   });
 
   String _error(Object error) => switch (error) {
+    QuoteCalculationError(:final code) => _error(CloudError(400, code)),
+    CloudError(code: 'CALCULATION_UNAVAILABLE') => '目录暂不支持本地计算，请稍后刷新。',
+    CloudError(code: 'AMOUNT_LIMIT_EXCEEDED') => '报价金额超出计算范围，请检查数量和单价。',
+    CloudError(code: 'QUOTE_NUMBER_LIMIT') => '该报价日期的 999 个编号已用完。',
     CloudError(code: 'INVALID_CUSTOM_CATALOG') => '自定义品牌或设备规格无法用于当前报价目录。',
     CloudError(code: 'CATALOG_NOT_PUBLISHED') => '报价目录尚未发布。',
     CloudError(code: 'CATALOG_CHANGED' || 'PRICE_CHANGED') =>
@@ -321,42 +343,136 @@ class _QuoteScreenState extends State<QuoteScreen> {
     );
   }
 
-  Future<void> _loadCatalog() async {
-    if (_loading || _working) return;
-    setState(() => _loading = true);
-    final previousCatalog = _catalog?['catalogVersion'];
+  static bool _samePricing(_Json? a, _Json? b) =>
+      a?['visible'] == b?['visible'] &&
+      mapEquals(a?['prices'] as _Json?, b?['prices'] as _Json?);
+
+  static bool _supportsCalculation(_Json? catalog) =>
+      catalog?['models'] is List &&
+      catalog?['calculation'] is _Json &&
+      (catalog!['calculation'] as _Json)['schema'] == 1;
+
+  void _installCatalog(_Json catalog) {
+    final previous = _publishedCatalog;
+    final previousCatalog = previous?['catalogVersion'];
+    final catalogChanged = previousCatalog != catalog['catalogVersion'];
+    final oldCalculation = previous?['calculation'] as _Json?;
+    final calculation = catalog['calculation'] as _Json;
+    final pricingChanged = ['publicPricing', 'accountPricing'].any(
+      (key) => !_samePricing(
+        oldCalculation?[key] as _Json?,
+        calculation[key] as _Json?,
+      ),
+    );
+    setState(() {
+      _publishedCatalog = catalog;
+      _loading = false;
+      final types = _rows(catalog['types']);
+      if (!types.any((row) => row['id'] == _type)) {
+        _type = _defaults['typeId'] as String?;
+      }
+      if (!_moduleBrands().containsKey(_brand)) _brand = null;
+      _controlMode ??= _defaults['controlMode'] as String?;
+      _loadTier ??= _defaults['loadTier'] as int?;
+      if (catalogChanged) {
+        _equipmentItemIds.clear();
+        _equipmentSkus.clear();
+        _equipmentChoices.clear();
+        if (previousCatalog != null) _overrides.clear();
+      }
+      if (previousCatalog == null) {
+        _tax.text = _percent(_defaults['taxBps'] as int? ?? 0);
+      }
+      _matchModule();
+      if (previous?['releaseVersion'] != catalog['releaseVersion'] ||
+          pricingChanged) {
+        _invalidate();
+      }
+    });
+  }
+
+  static _Json _publicCatalog(_Json catalog) => {
+    ...catalog,
+    'calculation': {...catalog['calculation'] as _Json}
+      ..remove('accountPricing'),
+  };
+
+  Future<void> _loadCatalog({bool background = false}) async {
+    final owner = _cloud.userId;
+    if (_refreshingCatalog && _catalogRequestOwner == owner) return;
+    final request = ++_catalogRequest;
+    _catalogRequestOwner = owner;
+    setState(() {
+      _refreshingCatalog = true;
+      _loading = _publishedCatalog == null;
+    });
+    bool current() =>
+        mounted && request == _catalogRequest && owner == _cloud.userId;
+    final storage = RecordStorage(
+      'public',
+      'quote-catalog-${CloudProjects.quoteChannel}',
+    );
+    final ownerStorage = owner == null ? null : _quoteStorage(owner);
     try {
+      if (background) {
+        final cached = await storage.read('catalog');
+        final cachedAccess = await ownerStorage?.read('public-pricing');
+        if (!current()) return;
+        final available = _publishedCatalog ?? cached;
+        if (_supportsCalculation(available)) {
+          final data = available!['calculation'] as _Json;
+          if (data['accountPricing'] == null &&
+              cachedAccess?['releaseVersion'] == available['releaseVersion'] &&
+              _samePricing(
+                cachedAccess?['publicPricing'] as _Json?,
+                data['publicPricing'] as _Json?,
+              )) {
+            _installCatalog({
+              ...available,
+              'calculation': {...data, 'accountPricing': data['publicPricing']},
+            });
+          } else if (_publishedCatalog == null) {
+            _installCatalog(available);
+          }
+        }
+      }
       final catalog = await _cloud.quoteJson(
         'catalog',
-        query: {'include': 'variants'},
+        query: {'include': 'variants', 'calculation': '1'},
+        requireSession: owner != null,
       );
-      if (!mounted) return;
-      if (catalog['models'] is! List)
-        throw const FormatException('型号目录暂不可用，请刷新目录。');
-      setState(() {
-        _publishedCatalog = catalog;
-        final types = _rows(catalog['types']);
-        if (!types.any((row) => row['id'] == _type))
-          _type = _defaults['typeId'] as String?;
-        if (!_moduleBrands().containsKey(_brand)) _brand = null;
-        _controlMode ??= _defaults['controlMode'] as String?;
-        _loadTier ??= _defaults['loadTier'] as int?;
-        if (previousCatalog != catalog['catalogVersion']) {
-          _equipmentItemIds.clear();
-          _equipmentSkus.clear();
-          _equipmentChoices.clear();
-          if (previousCatalog != null) _overrides.clear();
-        }
-        if (previousCatalog == null) {
-          _tax.text = _percent(_defaults['taxBps'] as int? ?? 0);
-        }
-        _matchModule();
-        _invalidate();
-      });
+      if (!current()) return;
+      if (!_supportsCalculation(catalog)) {
+        throw const QuoteCalculationError('CALCULATION_UNAVAILABLE');
+      }
+      _installCatalog(catalog);
+      unawaited(storage.write('catalog', _publicCatalog(catalog)));
+      if (ownerStorage != null) {
+        final data = catalog['calculation'] as _Json;
+        final publicPricing = data['publicPricing'] as _Json;
+        unawaited(
+          ownerStorage.write(
+            'public-pricing',
+            _samePricing(data['accountPricing'] as _Json?, publicPricing)
+                ? {
+                    'releaseVersion': catalog['releaseVersion'],
+                    'publicPricing': publicPricing,
+                  }
+                : {},
+          ),
+        );
+      }
     } on Object catch (error) {
-      if (mounted) _showNotice(_error(error), error: true);
+      if (current() && (!background || _publishedCatalog == null)) {
+        _showNotice(_error(error), error: true);
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _catalogRequest) {
+        setState(() {
+          _refreshingCatalog = false;
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -580,23 +696,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
     };
   }
 
-  Future<void> _run(
-    Future<void> Function(int revision) operation, {
-    bool restoreSession = false,
-  }) async {
+  Future<void> _run(Future<void> Function(int revision) operation) async {
     if (_working) return;
-    var revision = _revision;
+    final revision = _revision;
     setState(() => _working = true);
     try {
-      if (restoreSession) {
-        await _restoreQuoteSession();
-        if (!mounted) return;
-        if (_accountOwner != _cloud.userId) {
-          setState(_syncAccount);
-          _scheduleHistory();
-        }
-        revision = _revision;
-      }
       await operation(revision);
     } on Object catch (error) {
       if (mounted && revision == _revision)
@@ -703,15 +807,19 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final owner = _cloud.userId;
     final draft = _localQuoteDraft;
     if (owner == null || draft == null) return;
-    await _cloud.quoteJson(
-      draft['path'] as String,
-      body: draft['body'] as _Json,
-      requireSession: true,
-      idempotencyKey: draft['key'] as String,
-    );
-    await _quoteStorage(owner).write('draft', {});
+    try {
+      await _cloud.quoteJson(
+        draft['path'] as String,
+        body: draft['body'] as _Json,
+        requireSession: true,
+        idempotencyKey: draft['key'] as String,
+      );
+    } on CloudError catch (error) {
+      if (_isStaleDraft(error)) await _clearQuoteDraft(owner);
+      rethrow;
+    }
+    await _clearQuoteDraft(owner);
     if (!mounted || owner != _cloud.userId) return;
-    setState(() => _localQuoteDraft = null);
     _showNotice('报价已保存');
     await _loadHistory();
   });
@@ -1060,34 +1168,39 @@ class _QuoteScreenState extends State<QuoteScreen> {
     if (_cloud.userId != null) return;
     try {
       await _cloud.restore();
-    } on PlatformException {
-      // Leave keychain retries to the account dialog if access was denied.
+    } on Exception {
+      // Session restore can require the network or keychain access.
+      // The cached public catalog can still be used.
     }
   }
 
-  Future<void> _generateQuote({bool save = false}) => _run((revision) async {
-    if (save && _saved != null) return;
-    if (!save || !_canSave) await _generatePreview(revision);
-    if (save && mounted && revision == _revision && _canSave) {
-      await _save(revision);
-    }
-  }, restoreSession: true);
+  Future<void> _generateQuote() => _run(_generatePreview);
+
+  Future<void> _saveCurrentQuote() => _run(_save);
+
+  static String _quoteInputHash(_Json input) =>
+      quoteCalculationHash({...input}..remove('catalogVersion'));
 
   Future<void> _generatePreview(int revision) async {
+    final catalog = _publishedCatalog;
+    if (catalog == null) return;
     final owner = _cloud.userId;
     final input = _input();
     if (owner != null) input['manualPricing'] = true;
     if (owner == null && (input['customItems'] as List).isNotEmpty) {
       throw const FormatException('请登录后使用手填配套费用。');
     }
-    final result = await _cloud.quoteJson(
-      'preview',
-      body: input,
-      useSession: owner != null,
+    final preview = await previewLocalQuote(
+      catalog,
+      input,
+      signedIn: owner != null,
     );
     if (!mounted || revision != _revision || owner != _cloud.userId) return;
+    final stale = _staleQuote;
     setState(() {
-      _result = result;
+      _staleQuote = null;
+      _result = preview.result;
+      _calculationHash = preview.hash;
       _generatedAt = DateTime.now();
       _resultOwner = owner;
       _submitted = input;
@@ -1095,21 +1208,43 @@ class _QuoteScreenState extends State<QuoteScreen> {
       _requestKey = null;
       _saveBody = null;
     });
+    if (stale != null && stale.inputHash == _quoteInputHash(input)) {
+      final total = (preview.result['summary'] as _Json?)?['totalFen'] as int?;
+      if (total != null && total != stale.totalFen) {
+        _showNotice(
+          '报价合计由 ¥${quoteMoney(stale.totalFen)} 更新为 ¥${quoteMoney(total)}，请核对后保存。',
+        );
+      }
+    }
+  }
+
+  static bool _isStaleDraft(Object error) =>
+      error is CloudError &&
+      ['PRICE_CHANGED', 'QUOTE_VERSION_CONFLICT'].contains(error.code);
+
+  Future<void> _clearQuoteDraft(String owner) async {
+    await _quoteStorage(owner).write('draft', {});
+    if (mounted && owner == _cloud.userId) {
+      setState(() => _localQuoteDraft = null);
+    }
   }
 
   Future<void> _save(int revision) async {
-    final result = _result, input = _submitted;
-    if (result == null || input == null || result['status'] != 'priced') return;
+    final result = _result, input = _submitted, hash = _calculationHash;
+    if (result == null || input == null || hash == null || _saved != null) {
+      return;
+    }
     final owner = _resultOwner;
-    if (owner == null || owner != _cloud.userId)
+    if (owner == null || owner != _cloud.userId) {
       throw const CloudError(401, 'UNAUTHENTICATED');
+    }
     final name = _name.text.trim();
     if (name.isEmpty) throw const FormatException('请输入报价单标题。');
     final editing = _editingQuote;
     final body = _saveBody ??= {
       if (editing != null) 'baseRevision': editing.revision,
       'input': input,
-      'previewId': result['previewId'],
+      'calculationHash': hash,
       'releaseVersion': (result['versions'] as _Json)['releaseVersion'],
       'name': name,
       'contact': _contact.text.trim(),
@@ -1132,15 +1267,25 @@ class _QuoteScreenState extends State<QuoteScreen> {
         requireSession: true,
         idempotencyKey: key,
       );
-    } on Exception {
-      if (mounted && owner == _cloud.userId) {
+    } on Exception catch (error) {
+      if (_isStaleDraft(error)) {
+        await _clearQuoteDraft(owner);
+        if (mounted &&
+            owner == _cloud.userId &&
+            error is CloudError &&
+            error.code == 'PRICE_CHANGED') {
+          _staleQuote = (
+            inputHash: _quoteInputHash(input),
+            totalFen: (result['summary'] as _Json)['totalFen'] as int,
+          );
+        }
+      } else if (mounted && owner == _cloud.userId) {
         setState(() => _localQuoteDraft = draft);
       }
       rethrow;
     }
-    unawaited(storage.write('draft', {}));
+    await _clearQuoteDraft(owner);
     if (!mounted || owner != _cloud.userId) return;
-    setState(() => _localQuoteDraft = null);
     if (revision == _revision) {
       final quote = response['quote'] as _Json;
       setState(() {
@@ -1177,13 +1322,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
       _resultOwner != null &&
       _resultOwner == _cloud.userId;
 
-  String get _quoteActionLabel => _cloud.userId == null ? '生成报价' : '生成并保存';
-
   String? get _previewBlockedReason {
     if (_working) return '报价正在处理，请稍候。';
     if (_loading) return '正在加载报价目录，请稍候。';
     if (_catalog == null) return '报价目录尚未加载，请点击「刷新目录」。';
-    if (_result == null) return '请先点击「$_quoteActionLabel」。';
+    if (_result == null) return '请先生成报价。';
     return null;
   }
 
@@ -1288,6 +1431,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
   void _syncAccount() {
     if (_accountOwner == _cloud.userId) return;
     _accountOwner = _cloud.userId;
+    _staleQuote = null;
+    if (_publishedCatalog case final catalog?) {
+      _publishedCatalog = _publicCatalog(catalog);
+    }
     _editingQuote = null;
     if (_savedCustomCatalog.data.isNotEmpty) {
       _savedCustomCatalog = const CustomQuoteCatalog();
@@ -1389,20 +1536,122 @@ class _QuoteScreenState extends State<QuoteScreen> {
     });
   }
 
-  Widget _accessoryField(bool disabled) => FieldLabel(
-    '配件耗材',
-    FButton(
-      variant: .outline,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      suffix: const Icon(TablerIcons.chevron_down),
-      onPress: disabled || _rows(_defaults['accessories']).isEmpty
-          ? null
-          : _accessoryMenu,
-      child: Flexible(
-        child: Text(_accessorySelection(), overflow: TextOverflow.ellipsis),
+  Widget _accessoryField(bool disabled) {
+    final defaults = {
+      for (final row in _rows(_defaults['accessories']))
+        row['kind'] as String: row['enabled'] as bool,
+    };
+    final selected = {
+      for (final MapEntry(:key, :value) in defaults.entries)
+        if (_accessories[key] ?? value) key,
+    };
+
+    return FMultiSelect<String>(
+      label: const Text('配件耗材'),
+      hint: const Text('不选'),
+      keepHint: false,
+      tagBuilder: (context, enabled, controller, style, value, _) {
+        if (value != controller.value.first) return const SizedBox.shrink();
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final tagStyle = style.tagStyle;
+            final direction = Directionality.of(context);
+            final counterStyle = tagStyle.labelTextStyle.resolve({});
+            final painter = TextPainter(
+              textDirection: direction,
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            );
+            double textWidth(String text) {
+              painter.text = TextSpan(text: text, style: counterStyle);
+              painter.layout();
+              return painter.width.ceilToDouble();
+            }
+
+            final tags = <Widget>[];
+            final tagInsets =
+                tagStyle.padding.resolve(direction).horizontal +
+                tagStyle.spacing +
+                (tagStyle.iconStyle.resolve({}).size ?? 24);
+            var usedWidth = 0.0;
+            var remaining = controller.value.length;
+            for (final kind in controller.value) {
+              final name = accessoryNames[kind] ?? kind;
+              final width = textWidth(name) + tagInsets;
+              final counterWidth = remaining > 1
+                  ? style.spacing + textWidth('+${remaining - 1}')
+                  : 0.0;
+              final spacing = tags.isEmpty ? 0.0 : style.spacing;
+              final available =
+                  constraints.maxWidth - usedWidth - spacing - counterWidth;
+              if (width > available &&
+                  (tags.isNotEmpty || available < tagInsets + textWidth('…'))) {
+                break;
+              }
+              final label = Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              );
+              tags.add(
+                FMultiSelect.defaultTagBuilder<String>(
+                  context,
+                  enabled,
+                  controller,
+                  style,
+                  kind,
+                  width <= available
+                      ? label
+                      : SizedBox(width: available - tagInsets, child: label),
+                ),
+              );
+              usedWidth += spacing + width.clamp(0.0, available);
+              remaining--;
+            }
+            painter.dispose();
+
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: style.spacing,
+              children: [
+                ...tags,
+                if (remaining > 0)
+                  Flexible(
+                    child: Text(
+                      '+$remaining',
+                      style: counterStyle,
+                      semanticsLabel: '另有 $remaining 项已选',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+      enabled: !disabled && defaults.isNotEmpty,
+      contentConstraints: const FPortalConstraints(
+        minWidth: 200,
+        maxWidth: 200,
+        maxHeight: 300,
       ),
-    ),
-  );
+      items: {
+        for (final kind in defaults.keys) accessoryNames[kind] ?? kind: kind,
+      },
+      control: .lifted(
+        value: selected,
+        onChange: (values) => _edit(() {
+          for (final kind in defaults.keys) {
+            final enabled = values.contains(kind);
+            if (enabled == selected.contains(kind)) continue;
+            _accessories[kind] = enabled;
+            if (!enabled) _overrides.remove('accessory:$kind');
+          }
+        }),
+      ),
+    );
+  }
 
   Future<void> _override(_Json row) async {
     final key = row['lineKey'] as String;
@@ -1469,7 +1718,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
               form.currentState!.save();
               Navigator.pop(context, values);
             },
-            child: const Text('应用并保存'),
+            child: const Text('应用'),
           ),
         ],
       ),
@@ -1482,7 +1731,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
       return;
     }
     _edit(() => _overrides.addAll(prices));
-    await _generateQuote(save: true);
+    await _generateQuote();
   }
 
   static List<_Json> _missingPrices(List<_Json> items) => items
@@ -1670,12 +1919,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
     Map<T, String> options,
     ValueChanged<T?>? change, {
     bool isRequired = false,
+    String? disabledReason,
   }) => SelectField<T>(
     label: label,
     isRequired: isRequired,
     value: value,
     items: options,
     onChanged: change,
+    disabledReason: disabledReason,
   );
 
   Widget _fields(
@@ -1754,19 +2005,30 @@ class _QuoteScreenState extends State<QuoteScreen> {
   }
 
   Widget _insertOption(String id, String name, {required bool disabled}) =>
-      FSwitch(
-        label: const Text('插入'),
-        semanticsLabel: '插入$name',
-        value: _insertedOptions.contains(id),
-        enabled: !disabled,
-        onChange: (value) => _editOptions(() {
-          if (value) {
-            _insertedOptions.add(id);
-          } else {
-            _insertedOptions.remove(id);
-          }
-        }),
+      Transform.scale(
+        scale: .72,
+        alignment: Alignment.centerRight,
+        transformHitTests: false,
+        child: FSwitch(
+          semanticsLabel: '插入$name',
+          value: _insertedOptions.contains(id),
+          enabled: !disabled,
+          onChange: (value) => _editOptions(() {
+            if (value) {
+              _insertedOptions.add(id);
+            } else {
+              _insertedOptions.remove(id);
+            }
+          }),
+        ),
       );
+
+  static const _optionCardPadding = EdgeInsetsDirectional.fromSTEB(
+    16,
+    4,
+    12,
+    14,
+  );
 
   Widget _serviceCard(
     String id,
@@ -1795,6 +2057,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     return PanelCard(
       key: ValueKey(id),
       title: name,
+      padding: _optionCardPadding,
       trailing: _insertOption('fixed-$id', name, disabled: disabled),
       children: [
         _fields([quantity, price], minWidth: 96, maxColumns: 2),
@@ -1813,10 +2076,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
     return PanelCard(
       key: ValueKey(item['id']),
       title: name,
+      padding: _optionCardPadding,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _insertOption(id, name, disabled: disabled),
           AppIconButton(
             tooltip: '编辑 $name',
             icon: TablerIcons.pencil,
@@ -1835,6 +2098,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     _overrides.remove('custom:$id');
                   }),
           ),
+          _insertOption(id, name, disabled: disabled),
         ],
       ),
       children: [
@@ -2060,74 +2324,6 @@ class _QuoteScreenState extends State<QuoteScreen> {
     };
   }
 
-  String _accessorySelection() {
-    final options = _rows(_defaults['accessories']);
-    final count = options
-        .where((row) => _accessories[row['kind']] ?? row['enabled'] as bool)
-        .length;
-    return count == 0
-        ? '不选'
-        : count == options.length
-        ? '全部需要'
-        : '已选 $count 项';
-  }
-
-  Future<void> _accessoryMenu() => showAppDialog<void>(
-    context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, refresh) => AppDialog(
-        title: const Text('配件耗材'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final enabled in [true, false])
-                  FButton(
-                    mainAxisSize: MainAxisSize.min,
-                    variant: .ghost,
-                    onPress: () {
-                      _edit(() {
-                        for (final row in _rows(_defaults['accessories'])) {
-                          final kind = row['kind'] as String;
-                          _accessories[kind] = enabled;
-                          if (!enabled) _overrides.remove('accessory:$kind');
-                        }
-                      });
-                      refresh(() {});
-                    },
-                    child: Text(enabled ? '全选' : '全不选'),
-                  ),
-              ],
-            ),
-            for (final row in _rows(_defaults['accessories']))
-              FCheckbox(
-                value: _accessories[row['kind']] ?? row['enabled'] as bool,
-                label: Text(
-                  accessoryNames[row['kind']] ?? row['kind'] as String,
-                ),
-                onChange: (value) {
-                  _edit(() {
-                    final kind = row['kind'] as String;
-                    _accessories[kind] = value;
-                    if (!value) _overrides.remove('accessory:$kind');
-                  });
-                  refresh(() {});
-                },
-              ),
-          ],
-        ),
-        actions: [
-          FButton(
-            onPress: () => Navigator.pop(context),
-            child: const Text('完成'),
-          ),
-        ],
-      ),
-    ),
-  );
-
   Widget _form() {
     final disabled = _working || _loading;
     final productTypes = _rows(_catalog?['types']);
@@ -2297,6 +2493,9 @@ class _QuoteScreenState extends State<QuoteScreen> {
               disabled || _drawing != null
                   ? null
                   : (value) => _edit(() => _loadTier = value),
+              disabledReason: _drawing == null
+                  ? null
+                  : '带载数量来自绘图。请在「绘图工具」的「电源配置」中修改后，重新带入绘图。',
             ),
             for (final kind in ['structure', 'cabinet', 'distribution'])
               _equipmentDropdown(kind, disabled),
@@ -2808,7 +3007,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 FButton(
                   mainAxisSize: MainAxisSize.min,
                   variant: .ghost,
-                  onPress: disabled ? null : _loadCatalog,
+                  onPress: disabled || _refreshingCatalog ? null : _loadCatalog,
                   prefix: const Icon(TablerIcons.refresh),
                   child: const Text('刷新目录'),
                 ),
@@ -2822,11 +3021,21 @@ class _QuoteScreenState extends State<QuoteScreen> {
                     child: const Text('切换为新报价'),
                   ),
                 WorkbenchPrimaryAction(
-                  _saved == null ? _quoteActionLabel : '已保存',
-                  icon: _saved == null ? TablerIcons.bolt : TablerIcons.check,
+                  _saved != null
+                      ? '已保存'
+                      : _canSave
+                      ? '保存报价'
+                      : '生成报价',
+                  icon: _saved != null
+                      ? TablerIcons.check
+                      : _canSave
+                      ? TablerIcons.device_floppy
+                      : TablerIcons.bolt,
                   onPressed: disabled || !hasCatalog || _saved != null
                       ? null
-                      : () => _generateQuote(save: true),
+                      : _canSave
+                      ? _saveCurrentQuote
+                      : _generateQuote,
                 ),
               ],
             ),
@@ -2839,8 +3048,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   Widget _quoteActions() {
     final imageReason = _exportBlockedReason();
     final excelReason =
-        imageReason ??
-        (_saved == null ? '请先点击「$_quoteActionLabel」，再导出 Excel。' : null);
+        imageReason ?? (_saved == null ? '请先保存报价，再导出 Excel。' : null);
     final receiverReason =
         _previewBlockedReason ??
         (_partitions.isEmpty ? '当前报价没有接收卡带载图，请检查控制系统设置。' : null);
@@ -3049,7 +3257,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final split = WorkbenchSidebar.canSplit(constraints.maxWidth);
-      final content = WorkbenchContent(child: _quoteContent(split: split));
+      final content = WorkbenchContent(
+        windowInset: 3.5,
+        child: _quoteContent(split: split),
+      );
       final busy = widget.active && (_loading || _working);
       final colors = context.theme.colors;
       return Stack(

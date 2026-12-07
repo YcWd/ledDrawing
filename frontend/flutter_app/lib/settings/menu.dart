@@ -133,7 +133,7 @@ class SettingsMenu extends StatelessWidget {
                         ),
                       ),
                       _entry(
-                        '自定义品牌及模组',
+                        '自定义报价配置',
                         TablerIcons.list_details,
                         onQuoteCatalog,
                       ),

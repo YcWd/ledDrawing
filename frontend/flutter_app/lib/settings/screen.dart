@@ -15,6 +15,30 @@ import '../services/cloud_projects.dart';
 import '../widgets/controls.dart';
 import 'avatar.dart';
 
+Future<bool> confirmAccountSignOut(BuildContext context) async {
+  final confirmed = await showAppDialog<bool>(
+    context: context,
+    builder: (context) => AppDialog(
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 360),
+      title: const Text('退出登录？'),
+      content: const Text('退出后，需要重新登录才能访问账号中的云端记录。'),
+      actions: [
+        FButton(
+          variant: .outline,
+          onPress: () => Navigator.pop(context, false),
+          child: const Text('取消'),
+        ),
+        FButton(
+          variant: .destructive,
+          onPress: () => Navigator.pop(context, true),
+          child: const Text('退出登录'),
+        ),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
 class AccountDialog extends StatefulWidget {
   const AccountDialog({super.key, required this.cloud, this.initialRestore});
 
@@ -85,6 +109,13 @@ class _AccountDialogState extends State<AccountDialog> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _signOut() async {
+    final owner = widget.cloud.userId;
+    if (owner == null || !await confirmAccountSignOut(context)) return;
+    if (!mounted || owner != widget.cloud.userId) return;
+    await _runAccount(widget.cloud.signOut);
   }
 
   void _authenticate({required bool register}) {
@@ -294,11 +325,6 @@ class _AccountDialogState extends State<AccountDialog> {
             _profileRow(_AccountEdit.password),
           ],
         ),
-        FButton(
-          variant: .outline,
-          onPress: _busy ? null : () => _runAccount(cloud.signOut),
-          child: const Text('退出登录'),
-        ),
       ],
     );
   }
@@ -318,8 +344,10 @@ class _AccountDialogState extends State<AccountDialog> {
     return PopScope(
       canPop: !_busy,
       child: AppDialog(
-        title: const Text('个人中心'),
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 392),
+        title: Text(username == null ? '登录屏构' : '个人中心'),
         canClose: !_busy,
+        useAccentForActions: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -332,6 +360,7 @@ class _AccountDialogState extends State<AccountDialog> {
                 controller: _username,
                 enabled: !_busy,
                 label: '用户名',
+                onEditingComplete: () => FocusScope.of(context).nextFocus(),
               ),
               AppTextField(
                 controller: _password,
@@ -342,27 +371,15 @@ class _AccountDialogState extends State<AccountDialog> {
                   if (!_busy) _authenticate(register: false);
                 },
               ),
-              InlineControls(
-                children: [
-                  FButton(
-                    variant: .outline,
-                    onPress: _busy ? null : () => _authenticate(register: true),
-                    child: const Text('注册'),
+              if (!_accountLoaded && _accountError != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FButton(
+                    variant: .ghost,
+                    onPress: _busy ? null : _restoreAccount,
+                    child: const Text('重试读取账号'),
                   ),
-                  FButton(
-                    onPress: _busy
-                        ? null
-                        : () => _authenticate(register: false),
-                    child: const Text('登录'),
-                  ),
-                  if (!_accountLoaded && _accountError != null)
-                    FButton(
-                      variant: .ghost,
-                      onPress: _busy ? null : _restoreAccount,
-                      child: const Text('重试读取账号'),
-                    ),
-                ],
-              ),
+                ),
             ],
             if (_busy) const FProgress(),
             if (_accountError case final message?)
@@ -375,6 +392,25 @@ class _AccountDialogState extends State<AccountDialog> {
               ),
           ],
         ),
+        actions: [
+          if (username != null)
+            FButton(
+              variant: .outline,
+              onPress: _busy ? null : _signOut,
+              child: const Text('退出登录'),
+            )
+          else ...[
+            FButton(
+              variant: .ghost,
+              onPress: _busy ? null : () => _authenticate(register: true),
+              child: const Text('注册'),
+            ),
+            FButton(
+              onPress: _busy ? null : () => _authenticate(register: false),
+              child: const Text('登录'),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -565,45 +601,118 @@ class AppAboutDialog extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => AppDialog(
-    title: const Text('关于屏构'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [
-        FTile(title: const Text('当前版本'), details: Text('v$version')),
-        ValueListenableBuilder(
-          valueListenable: updateActivity,
-          builder: (context, activity, _) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              InlineControls(
-                children: [
-                  FButton(
-                    variant: .outline,
-                    onPress: activity.busy ? null : onCheckUpdate,
-                    child: Text(
-                      activity.busy
-                          ? (activity.progress == null ? '正在检查更新' : '正在下载')
-                          : '检查更新',
-                    ),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: updateActivity,
+    builder: (context, activity, _) {
+      Widget layout(BuildContext context, FDialogStyle style) {
+        final colors = context.theme.colors;
+        return Material(
+          type: MaterialType.transparency,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '关于屏构',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: colors.mutedForeground,
+                          ),
+                        ),
+                      ),
+                      AppIconButton(
+                        icon: TablerIcons.x,
+                        tooltip: '关闭关于窗口',
+                        size: .sm,
+                        iconSize: 14,
+                        onPress: () => Navigator.maybePop(context),
+                      ),
+                    ],
                   ),
-                  FButton(
-                    variant: .ghost,
-                    onPress: () => _openWebsite(context),
-                    suffix: const Icon(TablerIcons.external_link, size: 16),
-                    child: const Text('前往官网'),
+                ),
+                const FDivider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(
+                        'assets/images/app-icon.png',
+                        width: 58,
+                        height: 58,
+                        excludeFromSemantics: true,
+                      ),
+                      const SizedBox(height: 12),
+                      Semantics(
+                        header: true,
+                        child: Text('屏构', style: style.titleTextStyle),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '版本 $version',
+                        style: style.bodyTextStyle.copyWith(
+                          color: colors.mutedForeground,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          FButton(
+                            size: .sm,
+                            variant: .ghost,
+                            onPress: () => _openWebsite(context),
+                            suffix: const Icon(
+                              TablerIcons.external_link,
+                              size: 14,
+                            ),
+                            child: const Text('官网'),
+                          ),
+                          FButton(
+                            size: .sm,
+                            variant: .ghost,
+                            onPress: activity.busy ? null : onCheckUpdate,
+                            child: Text(
+                              activity.busy
+                                  ? (activity.progress == null
+                                        ? '正在检查更新'
+                                        : '正在下载')
+                                  : '检查更新',
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (activity.busy) ...[
+                        const SizedBox(height: 8),
+                        if (activity.progress case final progress?)
+                          FDeterminateProgress(value: progress)
+                        else
+                          const FProgress(),
+                      ],
+                    ],
                   ),
-                ],
-              ),
-              if (activity.progress case final progress?)
-                FDeterminateProgress(value: progress),
-            ],
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
+        );
+      }
+
+      return FDialog.adaptive(
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 320),
+        animation: ModalRoute.of(context)?.animation,
+        horizontalBuilder: layout,
+        verticalBuilder: layout,
+      );
+    },
   );
 }

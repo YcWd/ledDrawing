@@ -9,15 +9,25 @@ import '../theme.dart';
 import 'controls.dart';
 
 class WorkbenchContent extends StatelessWidget {
-  const WorkbenchContent({super.key, required this.child});
+  const WorkbenchContent({
+    super.key,
+    required this.child,
+    this.windowInset = 8,
+  });
 
-  static const _margin = EdgeInsets.fromLTRB(4, 8, 8, 8);
+  static const _sidebarInset = 4.0;
 
   final Widget child;
+  final double windowInset;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: _margin,
+    padding: EdgeInsets.fromLTRB(
+      _sidebarInset,
+      windowInset,
+      windowInset,
+      windowInset,
+    ),
     child: FCard(clipBehavior: Clip.antiAlias, child: child),
   );
 }
@@ -69,7 +79,7 @@ class WorkbenchChrome extends InheritedWidget {
   }
 
   double get toolbarLeadingReserve {
-    final cardStart = railWidth + sidebarExtent + WorkbenchContent._margin.left;
+    final cardStart = railWidth + sidebarExtent + WorkbenchContent._sidebarInset;
     return (navigationWidth - cardStart).clamp(0.0, double.infinity);
   }
 
