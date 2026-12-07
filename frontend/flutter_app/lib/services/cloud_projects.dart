@@ -415,6 +415,25 @@ class CloudProjects {
     return authorized ? _withSession(load) : load();
   }
 
+  Future<Map<String, dynamic>> personalQuoteCatalog(
+    String owner, {
+    Map<String, dynamic>? catalog,
+    int? revision,
+  }) => _withSession(() async {
+    if (owner != userId) {
+      throw const CloudError(409, 'CUSTOM_CATALOG_ACCOUNT_CHANGED');
+    }
+    final response = await _request(
+      'quote/personal-catalog',
+      method: catalog == null ? 'GET' : 'PUT',
+      headers: {if (catalog != null) 'Content-Type': 'application/json'},
+      body: catalog == null
+          ? null
+          : utf8.encode(jsonEncode({'revision': revision, 'catalog': catalog})),
+    );
+    return _json(response.bytes);
+  });
+
   Future<Uint8List> exportQuote(String id) => _withSession(
     () async => (await _request(
       'quote/quotes/${Uri.encodeComponent(id)}/export?format=xlsx',

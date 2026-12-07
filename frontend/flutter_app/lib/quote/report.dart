@@ -277,10 +277,12 @@ class QuoteReport extends StatelessWidget {
               _table(const [], start: 1, headings: true),
               _section('一、LED显示屏材料清单', materials.values.expand((rows) => rows)),
               ...groups,
-              const SizedBox(height: 8),
-              _section('二、可选项及客户自备项', options),
-              _subsection('相关明细'),
-              _table(options, start: lineNumber),
+              if (options.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _section('二、可选项及客户自备项', options),
+                _subsection('相关明细'),
+                _table(options, start: lineNumber),
+              ],
               const SizedBox(height: 8),
               _band(
                 '税额（税率 $tax%）',

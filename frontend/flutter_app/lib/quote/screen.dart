@@ -18,6 +18,7 @@ import '../widgets/workbench.dart';
 import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
 import '../services/record_storage.dart';
+import 'custom_catalog.dart';
 import 'receiver_diagram.dart';
 import 'report.dart';
 
@@ -44,12 +45,14 @@ class QuoteScreen extends StatefulWidget {
     required this.active,
     required this.cloud,
     required this.drawing,
+    this.customCatalog = const CustomQuoteCatalog(),
     this.saveExcel = _saveExcel,
     this.savePng = _savePng,
   });
 
   final bool active;
   final CloudProjects cloud;
+  final CustomQuoteCatalog customCatalog;
   final DrawingQuoteInput Function() drawing;
   final Future<String?> Function(String name, Uint8List bytes) saveExcel;
   final Future<String?> Function(String name, Uint8List bytes) savePng;
@@ -116,11 +119,24 @@ class _QuoteScreenState extends State<QuoteScreen> {
   final _phone = TextEditingController();
   final _overrides = <String, int>{};
   final _custom = <_Json>[];
+  static final _fixedServiceIds = {
+    for (final (id, _, _) in _serviceDefinitions) 'fixed-$id',
+  };
+  final _insertedOptions = <String>{..._fixedServiceIds};
+  bool _optionalServicesEnabled = true;
   final _equipmentSkus = <String, String>{};
   final _equipmentChoices = <String, String>{};
   final _equipmentItemIds = <String, String>{};
   final _accessories = <String, bool>{};
-  _Json? _catalog;
+  _Json? _publishedCatalog;
+  var _savedCustomCatalog = const CustomQuoteCatalog();
+  CustomQuoteCatalog get _customCatalog =>
+      widget.customCatalog.including(_savedCustomCatalog);
+  _Json? get _catalog {
+    final published = _publishedCatalog;
+    return published == null ? null : _customCatalog.merge(published);
+  }
+
   _Json? _result;
   _Json? _submitted;
   _Json? _saved;
@@ -177,12 +193,53 @@ class _QuoteScreenState extends State<QuoteScreen> {
     super.didUpdateWidget(oldWidget);
     final ownerChanged = _accountOwner != _cloud.userId;
     _syncAccount();
+    if (widget.customCatalog != oldWidget.customCatalog) {
+      _reconcileCustomCatalog(oldWidget.customCatalog);
+    }
     if (widget.active && (ownerChanged || !oldWidget.active)) {
       _scheduleHistory();
     }
     if (widget.active && !oldWidget.active) {
       if (_catalog == null) _scheduleLoad();
     }
+  }
+
+  void _reconcileCustomCatalog(CustomQuoteCatalog previous) {
+    if (_publishedCatalog == null) return;
+    bool missing(String? id, Iterable<Object?> ids) =>
+        id != null && id.startsWith('local-') && !ids.contains(id);
+
+    var changed = false;
+    if (missing(_brand, _moduleBrands().keys)) {
+      _brand = null;
+      changed = true;
+    }
+    if (missing(_sku, _variants.map((variant) => variant['sku']))) {
+      _model = null;
+      _sku = null;
+      _overrides.remove('module');
+      _overrides.remove('spares');
+      _matchModule();
+      changed = true;
+    }
+    if (missing(_controlBrand, _deviceBrands({'receiver', 'processor'}).keys)) {
+      _controlBrand = null;
+      _overrides.remove('receiver');
+      _overrides.remove('processor');
+      changed = true;
+    }
+    if (missing(_powerBrand, _deviceBrands({'power'}).keys)) {
+      _powerBrand = null;
+      _overrides.remove('power');
+      changed = true;
+    }
+    if (_editingQuote == null &&
+        previous.loadTiers.contains(_loadTier) &&
+        !widget.customCatalog.loadTiers.contains(_loadTier)) {
+      _loadTier = _defaults['loadTier'] as int?;
+      changed = true;
+    }
+    if (changed) _invalidate();
   }
 
   void _scheduleLoad() {
@@ -227,6 +284,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   });
 
   String _error(Object error) => switch (error) {
+    CloudError(code: 'INVALID_CUSTOM_CATALOG') => '自定义品牌或设备规格无法用于当前报价目录。',
     CloudError(code: 'CATALOG_NOT_PUBLISHED') => '报价目录尚未发布。',
     CloudError(code: 'CATALOG_CHANGED' || 'PRICE_CHANGED') =>
       '目录或价格已更新，请刷新目录并重新生成。',
@@ -276,7 +334,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
       if (catalog['models'] is! List)
         throw const FormatException('型号目录暂不可用，请刷新目录。');
       setState(() {
-        _catalog = catalog;
+        _publishedCatalog = catalog;
         final types = _rows(catalog['types']);
         if (!types.any((row) => row['id'] == _type))
           _type = _defaults['typeId'] as String?;
@@ -459,7 +517,23 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final structureBorder = _drawing == null
         ? _selectedStructureBorder()
         : null;
+    final customItems = [
+      if (_optionalServicesEnabled) ...[
+        ..._serviceInput(),
+        for (final row in _custom)
+          if (_insertedOptions.contains(row['id'])) Map.of(row),
+      ],
+    ];
+    final customLineKeys = {
+      for (final row in customItems) "custom:${row['id']}",
+    };
+    final customCatalog = _customCatalog.forSelection(
+      _sku,
+      _controlBrand,
+      _powerBrand,
+    );
     return {
+      'customCatalog': ?customCatalog,
       'catalogVersion': _catalog?['catalogVersion'],
       'moduleSku': _sku,
       'layout':
@@ -489,11 +563,20 @@ class _QuoteScreenState extends State<QuoteScreen> {
       'accessories': Map.of(_accessories),
       if (_validity.text.trim().isNotEmpty)
         'validityDays': _validityDays(_validity.text),
-      'customItems': [
-        ..._serviceInput(),
-        for (final row in _custom) Map.of(row),
+      'customItems': customItems,
+      'optionalServicesEnabled': _optionalServicesEnabled,
+      'optionalServiceIds': [
+        for (final (id, _, _) in _serviceDefinitions)
+          if (_optionalServicesEnabled &&
+              _insertedOptions.contains('fixed-$id'))
+            id,
       ],
-      'overrides': Map.of(_overrides),
+      'overrides': {
+        for (final entry in _overrides.entries)
+          if (!entry.key.startsWith('custom:') ||
+              customLineKeys.contains(entry.key))
+            entry.key: entry.value,
+      },
     };
   }
 
@@ -551,6 +634,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _editingQuote = null;
+      _savedCustomCatalog = const CustomQuoteCatalog();
       _selectedHistoryId = null;
       _newQuoteSelected = true;
       _drawing = null;
@@ -570,6 +654,10 @@ class _QuoteScreenState extends State<QuoteScreen> {
         field.clear();
       }
       _custom.clear();
+      _insertedOptions
+        ..clear()
+        ..addAll(_fixedServiceIds);
+      _optionalServicesEnabled = true;
       _overrides.clear();
       _equipmentItemIds.clear();
       _equipmentSkus.clear();
@@ -774,7 +862,13 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final layout = input['layout'] as _Json;
     final screen = result['screen'] as _Json;
     final savedSku = input['moduleSku'];
-    final model = _rows(_catalog?['models'])
+    final savedCatalog = CustomQuoteCatalog(
+      (input['customCatalog'] as _Json?) ?? {},
+    );
+    final editCatalog = widget.customCatalog
+        .including(savedCatalog)
+        .merge(_publishedCatalog!);
+    final model = _rows(editCatalog['models'])
         .where(
           (row) =>
               _rows(row['variants'])
@@ -785,7 +879,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final equipmentSkus = (input['equipmentSkus'] as _Json?) ?? {};
     final equipmentChoices = (input['equipmentChoices'] as _Json?) ?? {};
     final equipmentItems = {
-      for (final item in _rows(_catalog?['options']))
+      for (final item in _rows(editCatalog['options']))
         if (_rows(item['variants'])
             .any((variant) => variant['sku'] == equipmentSkus[item['kind']]))
           item['kind'] as String: item['id'] as String,
@@ -797,6 +891,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     }
 
     _edit(() {
+      _savedCustomCatalog = savedCatalog;
       _editingQuote = (
         id: snapshot['id'] as String,
         revision: snapshot['revision'] as String?,
@@ -857,11 +952,17 @@ class _QuoteScreenState extends State<QuoteScreen> {
       _name.text = snapshot['name'] as String;
       _contact.text = snapshot['contact'] as String? ?? '';
       _phone.text = snapshot['phone'] as String? ?? '';
-      final fixedIds = {for (final id in _services.keys) 'fixed-$id'};
+      _optionalServicesEnabled = input['optionalServicesEnabled'] != false;
+      _insertedOptions
+        ..clear()
+        ..addAll(custom.map((row) => row['id']).whereType<String>())
+        ..addAll(_selectedServices(input).map((id) => 'fixed-$id'));
       _custom
         ..clear()
         ..addAll(
-          custom.where((row) => !fixedIds.contains(row['id'])).map(Map.of),
+          custom
+              .where((row) => !_fixedServiceIds.contains(row['id']))
+              .map(Map.of),
         );
       for (final entry in _services.entries) {
         final row = custom
@@ -1188,6 +1289,17 @@ class _QuoteScreenState extends State<QuoteScreen> {
     if (_accountOwner == _cloud.userId) return;
     _accountOwner = _cloud.userId;
     _editingQuote = null;
+    if (_savedCustomCatalog.data.isNotEmpty) {
+      _savedCustomCatalog = const CustomQuoteCatalog();
+      if (!_moduleBrands().containsKey(_brand)) _brand = null;
+      if (!_deviceBrands({'receiver', 'processor'})
+          .containsKey(_controlBrand)) {
+        _controlBrand = null;
+      }
+      if (!_deviceBrands({'power'}).containsKey(_powerBrand))
+        _powerBrand = null;
+      _matchModule();
+    }
     _localQuoteDraft = null;
     _refreshingHistory = false;
     _history = [];
@@ -1530,6 +1642,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
       final index = _custom.indexWhere((row) => row['id'] == result['id']);
       if (index < 0) {
         _custom.add(result);
+        _insertedOptions.add(result['id'] as String);
       } else {
         _custom[index] = result;
       }
@@ -1597,6 +1710,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   List<_Json> _serviceInput() {
     final rows = <_Json>[];
     for (final (id, name, unit) in _serviceDefinitions) {
+      if (!_insertedOptions.contains('fixed-$id')) continue;
       final fields = _services[id]!;
       final amount = fields[1].text.trim();
       final quantity = fields[0].text.trim();
@@ -1628,7 +1742,38 @@ class _QuoteScreenState extends State<QuoteScreen> {
     return note.isEmpty ? _serviceNotes[id]! : note;
   }
 
-  Widget _serviceCard(String id, String name, String unit) {
+  Iterable<String> _selectedServices(_Json? input) {
+    final selected = input?['optionalServiceIds'];
+    return selected is List ? selected.whereType<String>() : const [];
+  }
+
+  void _editOptions(VoidCallback change) {
+    final regenerate = _result != null;
+    _edit(change);
+    if (regenerate) unawaited(_generateQuote());
+  }
+
+  Widget _insertOption(String id, String name, {required bool disabled}) =>
+      FSwitch(
+        label: const Text('插入'),
+        semanticsLabel: '插入$name',
+        value: _insertedOptions.contains(id),
+        enabled: !disabled,
+        onChange: (value) => _editOptions(() {
+          if (value) {
+            _insertedOptions.add(id);
+          } else {
+            _insertedOptions.remove(id);
+          }
+        }),
+      );
+
+  Widget _serviceCard(
+    String id,
+    String name,
+    String unit, {
+    required bool disabled,
+  }) {
     final fields = _services[id]!;
     final quantity = _field(
       '数量 / $unit',
@@ -1650,6 +1795,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     return PanelCard(
       key: ValueKey(id),
       title: name,
+      trailing: _insertOption('fixed-$id', name, disabled: disabled),
       children: [
         _fields([quantity, price], minWidth: 96, maxColumns: 2),
         _field('备注', fields[2], hint: _serviceNotes[id]),
@@ -1658,6 +1804,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   }
 
   Widget _customCard(_Json item, {required bool disabled}) {
+    final id = item['id'] as String;
     final name = item['name'] as String;
     final notes = item['notes'] as String?;
     final quantity = item['quantityMode'] == 'screen_area'
@@ -1669,6 +1816,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          _insertOption(id, name, disabled: disabled),
           AppIconButton(
             tooltip: '编辑 $name',
             icon: TablerIcons.pencil,
@@ -1683,7 +1831,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 ? null
                 : () => _edit(() {
                     _custom.remove(item);
-                    _overrides.remove('custom:${item['id']}');
+                    _insertedOptions.remove(id);
+                    _overrides.remove('custom:$id');
                   }),
           ),
         ],
@@ -1887,13 +2036,14 @@ class _QuoteScreenState extends State<QuoteScreen> {
   }
 
   Map<String, String> _moduleBrands() {
-    final byType = _catalog?['moduleBrandIds'] as _Json?;
-    final ids = (byType?[_type] as List?)?.toSet();
+    final ids = _rows(_catalog?['models'])
+        .where((row) => row['typeId'] == _type)
+        .map((row) => row['brandId'])
+        .toSet();
     return {
       '': '全部品牌',
       for (final row in _rows(_catalog?['brands']))
-        if (ids == null || ids.contains(row['id']))
-          row['id'] as String: row['name'] as String,
+        if (ids.contains(row['id'])) row['id'] as String: row['name'] as String,
     };
   }
 
@@ -2137,6 +2287,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
                   6,
                   8,
                   10,
+                  ...widget.customCatalog.loadTiers,
+                  if (_loadTier case final int selected) selected,
                   if (_drawing?.power['modulesPerSupply'] case final int count)
                     count,
                 })
@@ -2162,20 +2314,33 @@ class _QuoteScreenState extends State<QuoteScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeading('可选及配套'),
-        const SizedBox(height: 8),
-        for (final (id, name, unit) in _serviceDefinitions)
-          _serviceCard(id, name, unit),
-        for (final item in _custom) _customCard(item, disabled: disabled),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FButton(
-            variant: .outline,
-            onPress: disabled ? null : () => _addCustom(),
-            prefix: const Icon(TablerIcons.plus),
-            child: const Text('添加自定义项'),
-          ),
+        Row(
+          children: [
+            const Expanded(child: SectionHeading('可选及配套')),
+            FSwitch(
+              semanticsLabel: '启用可选及配套',
+              value: _optionalServicesEnabled,
+              enabled: !disabled,
+              onChange: (value) =>
+                  _editOptions(() => _optionalServicesEnabled = value),
+            ),
+          ],
         ),
+        if (_optionalServicesEnabled) ...[
+          const SizedBox(height: 8),
+          for (final (id, name, unit) in _serviceDefinitions)
+            _serviceCard(id, name, unit, disabled: disabled),
+          for (final item in _custom) _customCard(item, disabled: disabled),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FButton(
+              variant: .outline,
+              onPress: disabled ? null : () => _addCustom(),
+              prefix: const Icon(TablerIcons.plus),
+              child: const Text('添加自定义项'),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -2276,19 +2441,23 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final screen = (result?['screen'] as _Json?) ?? _draftScreen();
     final deviceInfo = result?['equipment'] as _Json?;
     final power = deviceInfo?['power'] as _Json?;
+    final reportCatalog = historical
+        ? CustomQuoteCatalog((input?['customCatalog'] as _Json?) ?? {})
+              .merge(_publishedCatalog ?? {})
+        : _catalog;
     final bySku = <String, ({_Json item, _Json variant})>{
       for (final item in [
-        ..._rows(_catalog?['models']),
-        ..._rows(_catalog?['options']),
+        ..._rows(reportCatalog?['models']),
+        ..._rows(reportCatalog?['options']),
       ])
         for (final variant in _rows(item['variants']))
           variant['sku'] as String: (item: item, variant: variant),
     };
     final brandNames = {
-      for (final row in _rows(_catalog?['brands'])) row['id']: row['name'],
+      for (final row in _rows(reportCatalog?['brands'])) row['id']: row['name'],
     };
     final typeNames = {
-      for (final row in _rows(_catalog?['types'])) row['id']: row['name'],
+      for (final row in _rows(reportCatalog?['types'])) row['id']: row['name'],
     };
     final editFields = !historical && !_working && !_loading;
     final canEdit = editFields && result?['priceVisibility'] == 'visible';
@@ -2406,42 +2575,53 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final options = <QuoteLine>[];
     final area = screen['areaM2'];
     final areaLabel = area is num ? _decimal(area, 8) : area?.toString();
-    for (final (id, name, unit) in _serviceDefinitions) {
-      final qty = historical ? '' : _services[id]![0].text.trim();
-      options.add(
-        extras.remove('custom:fixed-$id') ??
-            (
-              name: name,
-              product: '',
-              spec: _serviceNote(id),
-              quantity: qty.isEmpty && id == 'service' ? areaLabel ?? '' : qty,
-              unit: unit,
-              price: null,
-              amount: null,
-              included: false,
-              edit: null,
-            ),
-      );
+    if (historical || _optionalServicesEnabled) {
+      final savedSelections = _selectedServices(input).toSet();
+      for (final (id, name, unit) in _serviceDefinitions) {
+        final priced = extras.remove('custom:fixed-$id');
+        final selected = historical
+            ? savedSelections.contains(id)
+            : _insertedOptions.contains('fixed-$id');
+        if (priced == null && !selected) continue;
+        final qty = historical ? '' : _services[id]![0].text.trim();
+        options.add(
+          priced ??
+              (
+                name: name,
+                product: '',
+                spec: historical ? _serviceNotes[id]! : _serviceNote(id),
+                quantity: qty.isEmpty && id == 'service'
+                    ? areaLabel ?? ''
+                    : qty,
+                unit: unit,
+                price: null,
+                amount: null,
+                included: false,
+                edit: null,
+              ),
+        );
+      }
+      for (final item in historical ? const <_Json>[] : _custom) {
+        if (!_insertedOptions.contains(item['id'])) continue;
+        options.add(
+          extras.remove("custom:${item['id']}") ??
+              (
+                name: item['name'] as String,
+                product: '',
+                spec: item['notes']?.toString() ?? '',
+                quantity: item['quantityMode'] == 'screen_area'
+                    ? areaLabel ?? ''
+                    : item['quantity']?.toString() ?? '',
+                unit: item['unit'] as String,
+                price: null,
+                amount: null,
+                included: false,
+                edit: null,
+              ),
+        );
+      }
+      options.addAll(extras.values);
     }
-    for (final item in historical ? const <_Json>[] : _custom) {
-      options.add(
-        extras.remove("custom:${item['id']}") ??
-            (
-              name: item['name'] as String,
-              product: '',
-              spec: item['notes']?.toString() ?? '',
-              quantity: item['quantityMode'] == 'screen_area'
-                  ? areaLabel ?? ''
-                  : item['quantity']?.toString() ?? '',
-              unit: item['unit'] as String,
-              price: null,
-              amount: null,
-              included: false,
-              edit: null,
-            ),
-      );
-    }
-    options.addAll(extras.values);
 
     final width = double.tryParse('${screen['widthMm']}');
     final height = double.tryParse('${screen['heightMm']}');

@@ -16,6 +16,7 @@ class SettingsMenu extends StatelessWidget {
     required this.onOpenChange,
     required this.onAccount,
     required this.onAppearance,
+    required this.onQuoteCatalog,
     required this.onShortcuts,
     required this.onAbout,
     required this.onCheckUpdate,
@@ -27,7 +28,11 @@ class SettingsMenu extends StatelessWidget {
   final String version;
   final bool open;
   final ValueChanged<bool> onOpenChange;
-  final VoidCallback onAccount, onAppearance, onShortcuts, onAbout;
+  final VoidCallback onAccount,
+      onAppearance,
+      onQuoteCatalog,
+      onShortcuts,
+      onAbout;
   final VoidCallback? onCheckUpdate, onSignOut;
 
   @override
@@ -126,6 +131,11 @@ class SettingsMenu extends StatelessWidget {
                           size: 14,
                           color: colors.mutedForeground,
                         ),
+                      ),
+                      _entry(
+                        '自定义品牌及模组',
+                        TablerIcons.list_details,
+                        onQuoteCatalog,
                       ),
                       _entry('快捷键设置', TablerIcons.keyboard, onShortcuts),
                       _entry('关于屏构', TablerIcons.info_circle, onAbout),

@@ -70,8 +70,12 @@ class _AccountDialogState extends State<AccountDialog> {
       _accountError = switch (error) {
         CloudError(code: 'INVALID_CREDENTIALS') => '用户名或密码错误。',
         CloudError(code: 'USERNAME_TAKEN') => '用户名已被使用。',
+        CloudError(code: 'INVALID_USERNAME_FORMAT') =>
+          '用户名须为 3–32 个字符，可使用中文、其他文字、数字或下划线。',
+        CloudError(code: 'INVALID_PASSWORD_FORMAT') =>
+          '密码至少 8 个字符，且不超过 256 字节。',
         CloudError(code: 'INVALID_CREDENTIAL_FORMAT') =>
-          '用户名需为 3–32 位字母、数字或下划线，密码至少 12 个字符。',
+          '用户名需为 3–32 位字母、数字或下划线，密码至少 8 个字符。',
         CloudError(code: 'INVALID_AVATAR') => '无法读取这张图片，请换一张重试。',
         CloudError(code: 'AVATAR_TOO_LARGE') => '请选择小于 10 MB 的图片。',
         CloudError(status: 401) => '登录已过期，请重新登录。',
@@ -88,6 +92,10 @@ class _AccountDialogState extends State<AccountDialog> {
     final password = _password.text;
     if (username.isEmpty || password.isEmpty) {
       setState(() => _accountError = '请输入用户名和密码。');
+      return;
+    }
+    if (register && (username.runes.length < 3 || username.runes.length > 32)) {
+      setState(() => _accountError = '用户名须为 3–32 个字符。');
       return;
     }
     unawaited(
@@ -427,9 +435,9 @@ class _AccountEditorState extends State<_AccountEditor> {
         '请输入 7–15 位数字，可带国际区号。',
       _AccountEdit.password
           when _value.text.isEmpty ||
-              next.length < 12 ||
+              next.length < 8 ||
               utf8.encode(next).length > 256 =>
-        '请输入当前密码。新密码至少 12 个字符且不超过 256 字节。',
+        '请输入当前密码。新密码至少 8 个字符且不超过 256 字节。',
       _AccountEdit.password when next != _confirm.text => '两次输入的新密码不一致。',
       _ => null,
     };

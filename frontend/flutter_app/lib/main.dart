@@ -16,13 +16,15 @@ import 'services/updater.dart';
 import 'services/window_controls.dart';
 import 'settings/appearance.dart';
 import 'settings/appearance_dialog.dart';
+import 'settings/quote_catalog_dialog.dart';
+import 'quote/custom_catalog.dart';
 import 'settings/menu.dart';
 import 'settings/screen.dart';
 import 'settings/shortcuts.dart';
 import 'theme.dart';
 
 /// 本地版本号。与 pubspec.yaml 的 version 保持一致，发版时同步更新。
-const String kAppVersion = '1.3.4';
+const String kAppVersion = '1.3.5';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -90,6 +92,8 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
     begin: .65,
     end: 1.0,
   ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_toolTransition);
+  var _customQuoteCatalog = const CustomQuoteCatalog();
+  int _customCatalogRequest = 0;
   final _appearancePreferences = const AppearancePreferences();
   Future<void> _appearanceWrites = Future<void>.value();
   bool _appearanceChanged = false;
@@ -131,6 +135,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
         if (value != _maximized && mounted) setState(() => _maximized = value);
       });
     }
+    unawaited(_refreshCustomQuoteCatalog());
     unawaited(_restoreAppearance());
     unawaited(_restoreEditShortcuts());
     _updateSub = Updater.instance.results.listen(_onUpdateResult);
@@ -179,6 +184,91 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
       _toolTransition.value = 1;
     } else {
       _toolTransition.forward(from: 0);
+    }
+  }
+
+  Future<CustomQuoteCatalog> _readLocalCustomCatalog() async {
+    try {
+      return await CustomQuoteCatalog.read();
+    } on Exception catch (error) {
+      debugPrint('Could not read custom quote catalog: $error');
+      return const CustomQuoteCatalog();
+    }
+  }
+
+  Future<void> _refreshCustomQuoteCatalog() async {
+    final owner = _cloud.userId;
+    final request = ++_customCatalogRequest;
+    try {
+      final personal = owner == null
+          ? null
+          : await _cloud.personalQuoteCatalog(owner);
+      final catalog = personal == null
+          ? await _readLocalCustomCatalog()
+          : CustomQuoteCatalog(personal['catalog'] as CatalogRow);
+      if (mounted &&
+          request == _customCatalogRequest &&
+          owner == _cloud.userId) {
+        setState(() => _customQuoteCatalog = catalog);
+      }
+    } on Exception catch (error) {
+      debugPrint('Could not sync custom quote catalog: $error');
+    }
+  }
+
+  Future<void> _openCustomQuoteCatalog() async {
+    final owner = _cloud.userId;
+    final local = await _readLocalCustomCatalog();
+    if (!mounted || owner != _cloud.userId) return;
+
+    try {
+      final response = owner == null
+          ? null
+          : await _cloud.personalQuoteCatalog(owner);
+      if (!mounted || owner != _cloud.userId) return;
+      final catalog = response == null
+          ? local
+          : CustomQuoteCatalog(response['catalog'] as CatalogRow);
+      var revision = response?['revision'] as int? ?? 0;
+      ++_customCatalogRequest;
+      setState(() => _customQuoteCatalog = catalog);
+      await _showSettingsDialog(
+        (_) => QuoteCatalogDialog(
+          catalog: catalog,
+          localCatalog: owner != null && !local.isEmpty ? local : null,
+          save: (value) async {
+            if (owner != _cloud.userId) {
+              throw const CloudError(409, 'CUSTOM_CATALOG_ACCOUNT_CHANGED');
+            }
+            final CustomQuoteCatalog saved;
+            if (owner == null) {
+              await value.save();
+              saved = value;
+            } else {
+              final result = await _cloud.personalQuoteCatalog(
+                owner,
+                catalog: value.writableData,
+                revision: revision,
+              );
+              revision = result['revision'] as int;
+              saved = CustomQuoteCatalog(result['catalog'] as CatalogRow);
+            }
+            if (mounted && owner == _cloud.userId) {
+              ++_customCatalogRequest;
+              setState(() => _customQuoteCatalog = saved);
+            }
+            return saved;
+          },
+        ),
+      );
+    } on Exception {
+      final context = _navigatorKey.currentContext;
+      if (mounted &&
+          context != null &&
+          context.mounted &&
+          owner == _cloud.userId) {
+        showAppToast(context, '无法读取账号自定义配置，请稍后重试。', error: true);
+      }
     }
   }
 
@@ -260,7 +350,9 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
   void _openSettings() => _setSettingsMenuOpen(!_settingsMenuOpen);
 
   void _onAccountChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() => _customQuoteCatalog = const CustomQuoteCatalog());
+    unawaited(_refreshCustomQuoteCatalog());
   }
 
   void _setSettingsMenuOpen(bool open) {
@@ -538,6 +630,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
           onChanged: _changeAppearance,
         ),
       ),
+      onQuoteCatalog: _openCustomQuoteCatalog,
       onShortcuts: () => _showSettingsDialog(
         (_) => EditShortcutsDialog(
           value: _editShortcuts,
@@ -619,6 +712,7 @@ class _LedAppState extends State<LedApp> with SingleTickerProviderStateMixin {
                         excluding: _tool != _Tool.quote,
                         child: QuoteScreen(
                           active: _tool == _Tool.quote,
+                          customCatalog: _customQuoteCatalog,
                           cloud: _cloud,
                           drawing: () =>
                               _drawingKey.currentState!.quoteDrawing(),
