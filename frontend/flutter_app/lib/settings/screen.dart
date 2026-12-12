@@ -585,7 +585,7 @@ class AppAboutDialog extends StatelessWidget {
   final VoidCallback onCheckUpdate;
 
   Future<void> _openWebsite(BuildContext context) async {
-    const url = 'https://led.dazit.top/';
+    const url = 'https://leddraw.com/';
     try {
       final result = Platform.isWindows
           ? await Process.run('rundll32.exe', [
