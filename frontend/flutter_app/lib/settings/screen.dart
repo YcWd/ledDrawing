@@ -52,6 +52,7 @@ class AccountDialog extends StatefulWidget {
 class _AccountDialogState extends State<AccountDialog> {
   final _username = TextEditingController();
   final _password = TextEditingController();
+  String? _recoveryStatus;
   bool _busy = false;
   bool _accountLoaded = false;
   String? _accountError;
@@ -84,6 +85,7 @@ class _AccountDialogState extends State<AccountDialog> {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _recoveryStatus = null;
       _accountError = null;
     });
     try {
@@ -322,11 +324,41 @@ class _AccountDialogState extends State<AccountDialog> {
           children: [
             _profileRow(_AccountEdit.nickname, name),
             _profileRow(_AccountEdit.phone, _maskedPhone(cloud.phone)),
+            FTile(
+              title: const Text('找回手机号'),
+              details: Text(_maskedPhone(cloud.recoveryPhone)),
+              suffix: const Icon(TablerIcons.chevron_right, size: 16),
+              onPress: _busy
+                  ? null
+                  : () => _openAccountSms(AccountSmsPurpose.bind),
+            ),
             _profileRow(_AccountEdit.password),
           ],
         ),
       ],
     );
+  }
+
+  Future<void> _openAccountSms(AccountSmsPurpose purpose) async {
+    final result = await showAppDialog<bool>(
+      context: context,
+      builder: (_) => _SmsRecoveryDialog(
+        cloud: widget.cloud,
+        purpose: purpose,
+        username: _username.text.trim(),
+      ),
+    );
+    if (!mounted || result != true) return;
+    if (purpose != AccountSmsPurpose.bind) _password.clear();
+    setState(() {
+      _accountError = null;
+      _accountLoaded = true;
+      _recoveryStatus = switch (purpose) {
+        AccountSmsPurpose.bind => '已绑定找回手机号。',
+        AccountSmsPurpose.reset => '密码已重置，请用新密码登录。',
+        AccountSmsPurpose.login => null,
+      };
+    });
   }
 
   FTile _profileRow(_AccountEdit field, [String? detail]) => FTile(
@@ -371,6 +403,25 @@ class _AccountDialogState extends State<AccountDialog> {
                   if (!_busy) _authenticate(register: false);
                 },
               ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  FButton(
+                    variant: .ghost,
+                    onPress: _busy
+                        ? null
+                        : () => _openAccountSms(AccountSmsPurpose.login),
+                    child: const Text('短信验证码登录'),
+                  ),
+                  FButton(
+                    variant: .ghost,
+                    onPress: _busy
+                        ? null
+                        : () => _openAccountSms(AccountSmsPurpose.reset),
+                    child: const Text('忘记密码'),
+                  ),
+                ],
+              ),
               if (!_accountLoaded && _accountError != null)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -382,6 +433,8 @@ class _AccountDialogState extends State<AccountDialog> {
                 ),
             ],
             if (_busy) const FProgress(),
+            if (_recoveryStatus case final message?)
+              Semantics(liveRegion: true, child: Text(message)),
             if (_accountError case final message?)
               Semantics(
                 liveRegion: true,
@@ -419,7 +472,7 @@ class _AccountDialogState extends State<AccountDialog> {
 enum _AccountEdit {
   nickname('昵称', '修改昵称'),
   phone('手机号', '修改手机号'),
-  password('重置密码', '重置密码');
+  password('修改密码', '修改密码');
 
   const _AccountEdit(this.label, this.title);
 
@@ -715,4 +768,259 @@ class AppAboutDialog extends StatelessWidget {
       );
     },
   );
+}
+
+class _SmsRecoveryDialog extends StatefulWidget {
+  const _SmsRecoveryDialog({
+    required this.cloud,
+    required this.purpose,
+    required this.username,
+  });
+
+  final CloudProjects cloud;
+  final AccountSmsPurpose purpose;
+  final String username;
+
+  @override
+  State<_SmsRecoveryDialog> createState() => _SmsRecoveryDialogState();
+}
+
+class _SmsRecoveryDialogState extends State<_SmsRecoveryDialog> {
+  late final _username = TextEditingController(text: widget.username);
+  final _phone = TextEditingController();
+  final _currentPassword = TextEditingController();
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  final _confirmation = TextEditingController();
+  Map<String, String>? _recipient;
+  String? _challenge;
+  String? _error;
+  bool _busy = false;
+  Timer? _timer;
+  DateTime? _resendAt;
+  bool get _bind => widget.purpose == AccountSmsPurpose.bind;
+  bool get _reset => widget.purpose == AccountSmsPurpose.reset;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    for (final controller in [
+      _username,
+      _phone,
+      _currentPassword,
+      _code,
+      _password,
+      _confirmation,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Map<String, String> get _fields => {
+    'phone': _phone.text.trim(),
+    if (_bind) 'currentPassword': _currentPassword.text,
+    if (_reset) 'username': _username.text.trim(),
+  };
+
+  Future<void> _run(Future<void> Function() operation) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await operation();
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _error = switch (error) {
+          CloudError(code: 'INVALID_USERNAME_FORMAT') => '请输入有效的用户名。',
+          CloudError(code: 'INVALID_RECOVERY_PHONE') => '请输入中国大陆手机号。',
+          CloudError(code: 'CURRENT_PASSWORD_INCORRECT') => '当前密码错误。',
+          CloudError(code: 'RECOVERY_PHONE_IN_USE') => '这个号码已绑定其他账号。',
+          CloudError(code: 'INVALID_SMS_CODE') => '验证码无效或已过期，请检查或重新获取。',
+          CloudError(code: 'RATE_LIMITED' || 'SMS_SEND_LIMIT') =>
+            '操作过于频繁，请稍后再试。',
+          CloudError(code: 'SMS_UNAVAILABLE') => '短信验证暂不可用，请稍后再试。',
+          CloudError(code: 'UNAUTHENTICATED') => '登录已过期，请重新登录。',
+          _ => '操作失败，请重试。',
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _send() {
+    final recipient = _fields;
+    if (!RegExp(r'^(\+86)?1[3-9]\d{9}$').hasMatch(recipient['phone']!)) {
+      setState(() => _error = '请输入中国大陆手机号。');
+      return;
+    }
+    if (recipient.values.any((value) => value.isEmpty)) {
+      setState(() => _error = _bind ? '请输入当前密码。' : '请输入用户名。');
+      return;
+    }
+    _run(() async {
+      final challenge = await widget.cloud.sendAccountSms(
+        recipient,
+        purpose: widget.purpose,
+      );
+      if (!mounted) return;
+      setState(() {
+        _recipient = recipient;
+        _challenge = challenge;
+        _code.clear();
+        _resendAt = DateTime.now().add(const Duration(seconds: 60));
+      });
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!DateTime.now().isBefore(_resendAt!)) timer.cancel();
+        if (mounted) setState(() {});
+      });
+    });
+  }
+
+  void _submit() {
+    final code = _code.text.trim();
+    final password = _password.text;
+    final error = switch (_reset) {
+      _ when !RegExp(r'^\d{6}$').hasMatch(code) => '请输入 6 位短信验证码。',
+      true when password.length < 8 || utf8.encode(password).length > 256 =>
+        '新密码至少 8 个字符，且不超过 256 字节。',
+      true when password != _confirmation.text => '两次输入的新密码不一致。',
+      _ => null,
+    };
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    _run(() async {
+      await widget.cloud.completeAccountSms({
+        ..._recipient!,
+        'challengeId': _challenge!,
+        'code': code,
+        if (_reset) 'newPassword': password,
+      }, purpose: widget.purpose);
+      if (mounted) Navigator.pop(context, true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sent = _challenge != null;
+    final remaining = math.max(
+      0,
+      ((_resendAt?.difference(DateTime.now()).inMilliseconds ?? 0) / 1000)
+          .ceil(),
+    );
+    return PopScope(
+      canPop: !_busy,
+      child: AppDialog(
+        title: Text(switch (widget.purpose) {
+          AccountSmsPurpose.bind => '绑定找回手机号',
+          AccountSmsPurpose.reset => '重置密码',
+          AccountSmsPurpose.login => '短信验证码登录',
+        }),
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 392),
+        canClose: !_busy,
+        useAccentForActions: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            if (_reset)
+              AppTextField(
+                controller: _username,
+                label: '用户名',
+                enabled: !_busy && !sent,
+              ),
+            AppTextField(
+              controller: _phone,
+              label: _bind ? '手机号' : '已绑定的手机号',
+              keyboardType: TextInputType.phone,
+              enabled: !_busy && !sent,
+            ),
+            if (_bind)
+              AppTextField(
+                controller: _currentPassword,
+                label: '当前密码',
+                obscureText: true,
+                enabled: !_busy && !sent,
+              ),
+            if (sent)
+              AppTextField(
+                controller: _code,
+                label: '短信验证码',
+                keyboardType: TextInputType.number,
+                enabled: !_busy,
+              ),
+            FButton(
+              variant: .outline,
+              onPress: _busy || remaining > 0 ? null : _send,
+              child: Text(
+                remaining > 0
+                    ? '$remaining 秒后重发'
+                    : sent
+                    ? '重新发送验证码'
+                    : '发送验证码',
+              ),
+            ),
+            if (sent && _reset) ...[
+              const Text('如果账号与手机号匹配，验证码将发送至该号码。重置后，其他设备需要重新登录。'),
+              AppTextField(
+                controller: _password,
+                label: '新密码',
+                obscureText: true,
+                enabled: !_busy,
+              ),
+              AppTextField(
+                controller: _confirmation,
+                label: '确认新密码',
+                obscureText: true,
+                enabled: !_busy,
+              ),
+            ],
+            if (_busy) const FProgress(),
+            if (_error case final error?)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: TextStyle(color: context.theme.colors.error),
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          if (sent)
+            FButton(
+              variant: .ghost,
+              onPress: _busy
+                  ? null
+                  : () => setState(() {
+                      _challenge = null;
+                      _recipient = null;
+                      _error = null;
+                      _code.clear();
+                    }),
+              child: Text(_reset ? '更改账号信息' : '更改号码'),
+            ),
+          if (sent)
+            FButton(
+              onPress: _busy ? null : _submit,
+              child: Text(
+                _bind
+                    ? '确认绑定'
+                    : _reset
+                    ? '重置密码'
+                    : '登录',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

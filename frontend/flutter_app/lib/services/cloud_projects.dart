@@ -53,6 +53,17 @@ class CloudProject {
   }
 }
 
+enum AccountSmsPurpose {
+  bind('me/recovery-phone/sms', 'me/recovery-phone'),
+  reset('auth/password-reset/sms', 'auth/password-reset'),
+  login('auth/login/sms', 'auth/login/sms/verify');
+
+  const AccountSmsPurpose(this.sendPath, this.verifyPath);
+
+  final String sendPath;
+  final String verifyPath;
+}
+
 class CloudProjects {
   CloudProjects({Uri? base, FlutterSecureStorage? storage})
     : _base = base ?? Uri.parse('https://leddraw.com/api/v1/'),
@@ -77,6 +88,7 @@ class CloudProjects {
   Future<void>? _refreshRequest;
   bool _atAbsoluteExpiry = false;
   String? phone;
+  String? recoveryPhone;
   String? nickname;
   Uint8List? avatar;
 
@@ -137,6 +149,7 @@ class CloudProjects {
   void _setUser(Map<String, dynamic> data) {
     username = data['username'] as String;
     phone = data['phone'] as String?;
+    recoveryPhone = data['recoveryPhone'] as String?;
     nickname = data['nickname'] as String?;
     final encoded = data['avatar'] as String?;
     if (encoded == null) {
@@ -195,16 +208,14 @@ class CloudProjects {
     String password, {
     required bool register,
   }) async {
-    final response = await _request(
-      register ? 'auth/register' : 'auth/login',
-      method: 'POST',
-      body: utf8.encode(
-        jsonEncode({'username': username, 'password': password}),
-      ),
-      headers: {'Content-Type': 'application/json'},
-      authenticated: false,
-    );
-    final data = _json(response.bytes);
+    final data = await _accountPost(register ? 'auth/register' : 'auth/login', {
+      'username': username,
+      'password': password,
+    }, authenticated: false);
+    await _startSession(data);
+  }
+
+  Future<void> _startSession(Map<String, dynamic> data) async {
     await _acceptSession(data);
     _setUser(data['user'] as Map<String, dynamic>);
   }
@@ -218,6 +229,7 @@ class CloudProjects {
       _atAbsoluteExpiry = false;
       username = null;
       phone = null;
+      recoveryPhone = null;
       nickname = null;
       avatar = null;
       userId = null;
@@ -296,6 +308,55 @@ class CloudProjects {
         );
         _setUser(_json(response.bytes)['user'] as Map<String, dynamic>);
       });
+
+  Future<Map<String, dynamic>> _accountPost(
+    String path,
+    Map<String, String> fields, {
+    required bool authenticated,
+  }) async {
+    final response = await _request(
+      path,
+      method: 'POST',
+      body: utf8.encode(jsonEncode(fields)),
+      headers: {'Content-Type': 'application/json'},
+      authenticated: authenticated,
+    );
+    return _json(response.bytes);
+  }
+
+  Future<String> sendAccountSms(
+    Map<String, String> fields, {
+    required AccountSmsPurpose purpose,
+  }) async {
+    final bind = purpose == AccountSmsPurpose.bind;
+    Future<Map<String, dynamic>> send() =>
+        _accountPost(purpose.sendPath, fields, authenticated: bind);
+    final result = bind ? await _withSession(send) : await send();
+    return result['challengeId'] as String;
+  }
+
+  Future<void> completeAccountSms(
+    Map<String, String> fields, {
+    required AccountSmsPurpose purpose,
+  }) async {
+    if (purpose != AccountSmsPurpose.bind) {
+      final data = await _accountPost(
+        purpose.verifyPath,
+        fields,
+        authenticated: false,
+      );
+      if (purpose == AccountSmsPurpose.login) await _startSession(data);
+      return;
+    }
+    await _withSession(() async {
+      final result = await _accountPost(
+        purpose.verifyPath,
+        fields,
+        authenticated: true,
+      );
+      recoveryPhone = result['recoveryPhone'] as String;
+    });
+  }
 
   Future<void> changePassword(String currentPassword, String newPassword) =>
       _withSession(() async {
