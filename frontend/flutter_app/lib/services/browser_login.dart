@@ -30,7 +30,7 @@ class BrowserLoginSession {
   late final StreamSubscription<HttpRequest> _subscription;
   Timer? _timeout;
 
-  static const _timeout = Duration(minutes: 5);
+  static const _timeoutDuration = Duration(minutes: 5);
   static const _loginUrl = 'https://web.leddraw.com/#/login';
 
   /// 只启动回调服务（测试或自定义打开方式时用）。
@@ -45,7 +45,7 @@ class BrowserLoginSession {
         List.generate(32, (_) => Random.secure().nextInt(16).toRadixString(16))
             .join();
     final session = BrowserLoginSession._(server, state);
-    session._timeout = Timer(_timeout, session._expire);
+    session._timeout = Timer(_timeoutDuration, session._expire);
     return session;
   }
 

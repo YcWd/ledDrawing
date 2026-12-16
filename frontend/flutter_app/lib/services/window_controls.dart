@@ -216,7 +216,7 @@ class WindowControls {
         if (app == nullptr) return;
         _msgInt(app, _sel('activateIgnoringOtherApps:'), 1);
         final window = _macWindow;
-        if (window != null) _msg0(window, _sel('makeKeyAndOrderFront:'), nullptr);
+        if (window != null) _msg1(window, _sel('makeKeyAndOrderFront:'), nullptr);
         return;
       }
       if (!Platform.isWindows) return;
