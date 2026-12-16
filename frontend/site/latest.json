@@ -1,11 +1,11 @@
 {
-  "version": "1.3.7",
+  "version": "1.3.8",
   "windows": {
-    "downloadUrl": "https://dl.leddraw.com/LED-Structure-Setup-1.3.7.exe"
+    "downloadUrl": "https://dl.leddraw.com/LED-Structure-Setup-1.3.8.exe"
   },
   "macos": {
-    "downloadUrl": "https://dl.leddraw.com/LED-Structure-1.3.7.dmg"
+    "downloadUrl": "https://dl.leddraw.com/LED-Structure-1.3.8.dmg"
   },
-  "notes": "官网、云端服务和在线更新已迁移至 leddraw.com。",
-  "publishedAt": "2026-12-12"
+  "notes": "注册即送 15 次导出次数，高清预览和导出按记录扣次。新增手机号登录与注册、找回密码、使用浏览器登录。",
+  "publishedAt": "2026-12-16"
 }
