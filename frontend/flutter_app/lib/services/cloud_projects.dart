@@ -17,6 +17,14 @@ class CloudError implements Exception {
 
 enum ProjectKind { drawing, video }
 
+enum PassRecordType { drawing, video, quote }
+
+typedef PassAccess = ({
+  int balance,
+  bool canClaimGift,
+  int remainingMilliseconds,
+});
+
 class CloudProject {
   const CloudProject(
     this.id,
@@ -53,9 +61,20 @@ class CloudProject {
   }
 }
 
+enum AccountSmsPurpose {
+  bind('me/recovery-phone/sms', 'me/recovery-phone'),
+  reset('auth/password-reset/sms', 'auth/password-reset'),
+  login('auth/login/sms', 'auth/login/sms/verify');
+
+  const AccountSmsPurpose(this.sendPath, this.verifyPath);
+
+  final String sendPath;
+  final String verifyPath;
+}
+
 class CloudProjects {
   CloudProjects({Uri? base, FlutterSecureStorage? storage})
-    : _base = base ?? Uri.parse('https://led.dazit.top/api/v1/'),
+    : _base = base ?? Uri.parse('https://leddraw.com/api/v1/'),
       _storage = storage ?? const FlutterSecureStorage(),
       _macSession = storage == null && Platform.isMacOS
           ? const MacSessionFile()
@@ -77,6 +96,7 @@ class CloudProjects {
   Future<void>? _refreshRequest;
   bool _atAbsoluteExpiry = false;
   String? phone;
+  String? recoveryPhone;
   String? nickname;
   Uint8List? avatar;
 
@@ -86,6 +106,7 @@ class CloudProjects {
     List<int>? body,
     Map<String, String> headers = const {},
     bool authenticated = true,
+    String? expectedOwner,
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
@@ -93,6 +114,9 @@ class CloudProjects {
         final request = await client.openUrl(method, _base.resolve(path));
         request.followRedirects = false;
         if (authenticated) {
+          if (expectedOwner != null && expectedOwner != userId) {
+            throw const CloudError(409, 'PASS_ACCOUNT_CHANGED');
+          }
           final token = _token;
           if (token == null) throw const CloudError(401, 'UNAUTHENTICATED');
           request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
@@ -111,6 +135,9 @@ class CloudProjects {
           buffer.add(chunk);
         }
         final bytes = buffer.takeBytes();
+        if (expectedOwner != null && expectedOwner != userId) {
+          throw const CloudError(409, 'PASS_ACCOUNT_CHANGED');
+        }
         if (response.statusCode < 200 || response.statusCode >= 300) {
           String code = 'REQUEST_FAILED';
           try {
@@ -137,6 +164,7 @@ class CloudProjects {
   void _setUser(Map<String, dynamic> data) {
     username = data['username'] as String;
     phone = data['phone'] as String?;
+    recoveryPhone = data['recoveryPhone'] as String?;
     nickname = data['nickname'] as String?;
     final encoded = data['avatar'] as String?;
     if (encoded == null) {
@@ -195,16 +223,18 @@ class CloudProjects {
     String password, {
     required bool register,
   }) async {
-    final response = await _request(
-      register ? 'auth/register' : 'auth/login',
-      method: 'POST',
-      body: utf8.encode(
-        jsonEncode({'username': username, 'password': password}),
-      ),
-      headers: {'Content-Type': 'application/json'},
-      authenticated: false,
-    );
-    final data = _json(response.bytes);
+    final data = await _accountPost(register ? 'auth/register' : 'auth/login', {
+      'username': username,
+      'password': password,
+    }, authenticated: false);
+    await _startSession(data);
+  }
+
+  /// 浏览器登录：网页端换发的独立会话（{user, token, expiresAt}），直接进入登录态。
+  Future<void> acceptBrowserSession(Map<String, dynamic> data) =>
+      _startSession(data);
+
+  Future<void> _startSession(Map<String, dynamic> data) async {
     await _acceptSession(data);
     _setUser(data['user'] as Map<String, dynamic>);
   }
@@ -218,6 +248,7 @@ class CloudProjects {
       _atAbsoluteExpiry = false;
       username = null;
       phone = null;
+      recoveryPhone = null;
       nickname = null;
       avatar = null;
       userId = null;
@@ -296,6 +327,55 @@ class CloudProjects {
         );
         _setUser(_json(response.bytes)['user'] as Map<String, dynamic>);
       });
+
+  Future<Map<String, dynamic>> _accountPost(
+    String path,
+    Map<String, String> fields, {
+    required bool authenticated,
+  }) async {
+    final response = await _request(
+      path,
+      method: 'POST',
+      body: utf8.encode(jsonEncode(fields)),
+      headers: {'Content-Type': 'application/json'},
+      authenticated: authenticated,
+    );
+    return _json(response.bytes);
+  }
+
+  Future<String> sendAccountSms(
+    Map<String, String> fields, {
+    required AccountSmsPurpose purpose,
+  }) async {
+    final bind = purpose == AccountSmsPurpose.bind;
+    Future<Map<String, dynamic>> send() =>
+        _accountPost(purpose.sendPath, fields, authenticated: bind);
+    final result = bind ? await _withSession(send) : await send();
+    return result['challengeId'] as String;
+  }
+
+  Future<void> completeAccountSms(
+    Map<String, String> fields, {
+    required AccountSmsPurpose purpose,
+  }) async {
+    if (purpose != AccountSmsPurpose.bind) {
+      final data = await _accountPost(
+        purpose.verifyPath,
+        fields,
+        authenticated: false,
+      );
+      if (purpose == AccountSmsPurpose.login) await _startSession(data);
+      return;
+    }
+    await _withSession(() async {
+      final result = await _accountPost(
+        purpose.verifyPath,
+        fields,
+        authenticated: true,
+      );
+      recoveryPhone = result['recoveryPhone'] as String;
+    });
+  }
 
   Future<void> changePassword(String currentPassword, String newPassword) =>
       _withSession(() async {
@@ -434,9 +514,71 @@ class CloudProjects {
     return _json(response.bytes);
   });
 
-  Future<Uint8List> exportQuote(String id) => _withSession(
-    () async => (await _request(
+  PassAccess _passAccess(Map<String, dynamic> data) {
+    final window = data['window'] as Map<String, dynamic>?;
+    return (
+      balance: data['balance'] as int,
+      canClaimGift: data['gift'] != null,
+      remainingMilliseconds: window?['active'] == true
+          ? (window!['expiresAt'] as int) - (data['serverTime'] as int)
+          : 0,
+    );
+  }
+
+  Future<T> _withExportOwner<T>(Future<T> Function(String owner) operation) {
+    final owner = userId;
+    if (owner == null) {
+      return Future.error(const CloudError(401, 'UNAUTHENTICATED'));
+    }
+    return _withSession(() => operation(owner));
+  }
+
+  Future<PassAccess> passAccess(
+    PassRecordType type,
+    String id, {
+    String? sourceProjectId,
+  }) => _withExportOwner((owner) async {
+    final uri = Uri(
+      pathSegments: ['pass', 'records', type.name, id],
+      queryParameters: sourceProjectId == null
+          ? null
+          : {'source': sourceProjectId},
+    );
+    final response = await _request(uri.toString(), expectedOwner: owner);
+    return _passAccess(_json(response.bytes));
+  });
+
+  Future<PassAccess> activatePass(
+    PassRecordType type,
+    String id, {
+    required String requestKey,
+    required bool allowCharge,
+    String? sourceProjectId,
+  }) => _withExportOwner((owner) async {
+    final uri = Uri(
+      pathSegments: ['pass', 'records', type.name, id, 'activate'],
+    );
+    final result = await _request(
+      uri.toString(),
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      expectedOwner: owner,
+      body: utf8.encode(
+        jsonEncode({
+          'requestKey': requestKey,
+          'allowCharge': allowCharge,
+          'sourceProjectId': ?sourceProjectId,
+        }),
+      ),
+    );
+    return _passAccess(_json(result.bytes));
+  });
+
+  Future<Uint8List> exportQuote(String id) => _withExportOwner(
+    (owner) async => (await _request(
       'quote/quotes/${Uri.encodeComponent(id)}/export?format=xlsx',
+      headers: {'X-LED-Client': 'desktop'},
+      expectedOwner: owner,
     )).bytes,
   );
 }

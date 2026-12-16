@@ -6,8 +6,10 @@
   <title>屏构 · LED 钢结构绘图、效果图视频与报价</title>
   <link rel="icon" type="image/png" href="/assets/screenframe-icon.png?v=72e5af277807" />
   <meta name="description" content="屏构是面向 LED 显示屏工程的桌面工具，支持钢结构与电源连接图、多屏效果图和视频合成，以及在线报价。" />
+  <link rel="canonical" href="https://leddraw.com/" />
   <meta name="theme-color" content="#f8f8f6" />
-  <link rel="stylesheet" href="/site.css" />
+  <link rel="stylesheet" href="/site.css?v=account" />
+  <script type="module" src="/account.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -16,6 +18,19 @@
       <nav aria-label="主导航">
         <a href="#features">功能</a>
         <a href="#faq">常见问题</a>
+        <a id="site-login" class="button primary" href="https://web.leddraw.com/#/login">登录</a>
+        <div id="site-account" class="site-account" hidden>
+          <button id="account-toggle" class="account-toggle" type="button" aria-label="账号菜单"
+            aria-expanded="false" aria-controls="account-panel">
+            <span id="account-initial" aria-hidden="true"></span>
+            <img id="account-avatar" alt="" hidden />
+          </button>
+          <div id="account-panel" class="account-panel" hidden>
+            <p id="account-username"></p>
+            <button id="account-sign-out" type="button">退出登录</button>
+            <p id="account-error" role="alert" hidden></p>
+          </div>
+        </div>
       </nav>
     </div>
   </header>
@@ -28,6 +43,7 @@
           <p>生成钢结构图与电源连接图，预览多屏效果，按商品目录生成报价。</p>
           <div class="actions">
             <a href="#download" class="button primary">免费下载 <span aria-hidden="true">↓</span></a>
+            <a href="https://web.leddraw.com/" class="button secondary">网页版 <span aria-hidden="true">↗</span></a>
             <a href="#features" class="button secondary">查看功能 <span aria-hidden="true">↘</span></a>
           </div>
         </div>
@@ -82,16 +98,16 @@
       <div class="wrap download-layout">
         <div>
           <h2 id="download-title">下载屏构</h2>
-          <p>v1.3.6 · 免费使用</p>
+          <p>v1.3.7 · 免费使用</p>
         </div>
         <div class="platforms">
-          <a href="https://dl.dazit.top/LED-Structure-Setup-1.3.6.exe" download>
+          <a href="https://dl.leddraw.com/LED-Structure-Setup-1.3.7.exe" download>
             <strong>Windows 下载</strong><span class="arrow" aria-hidden="true">↓</span>
             <span class="platform-meta">x64 · EXE · 约 26.0 MB</span>
           </a>
-          <a href="https://dl.dazit.top/LED-Structure-1.3.6.dmg" download>
+          <a href="https://dl.leddraw.com/LED-Structure-1.3.7.dmg" download>
             <strong>macOS 下载</strong><span class="arrow" aria-hidden="true">↓</span>
-            <span class="platform-meta">macOS 12+ · Apple 芯片与 Intel · DMG · 约 52.8 MB</span>
+            <span class="platform-meta">macOS 12+ · Apple 芯片与 Intel · DMG · 约 52.7 MB</span>
           </a>
         </div>
       </div>

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:forui/forui.dart';
 import 'package:flutter_pas_tabler_icons/flutter_pas_tabler_icons.dart';
 
+import '../cloud/export_pass.dart';
 import '../cloud/project_records.dart';
 import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
@@ -96,6 +97,8 @@ class DrawingScreenState extends State<DrawingScreen> {
   String _pngSize = '4800';
   bool _exporting = false;
   late final _cloud = widget.cloud ?? CloudProjects();
+  late final _exportPass = ExportPass(_cloud);
+  final _exportDraft = ExportDraft();
   CloudProject? _cloudProject;
   String? _cloudOwner;
 
@@ -105,6 +108,7 @@ class DrawingScreenState extends State<DrawingScreen> {
   void _associateProject(String owner, CloudProject project) {
     _cloudProject = project;
     _cloudOwner = owner;
+    _exportDraft.reset();
   }
 
   Uint8List _captureDrawing() {
@@ -421,6 +425,17 @@ class DrawingScreenState extends State<DrawingScreen> {
         'LED-${_viewNames[_view]}-${p.vertical ? '竖装' : '横装'}-${p.cols}x${p.rows}-${fmt(model.width)}x${fmt(model.height)}mm';
     setState(() => _exporting = true);
     try {
+      if (!await _exportPass.authorize(
+        context,
+        type: PassRecordType.drawing,
+        recordId: (owner) =>
+            _currentCloudProject?.id ?? _exportDraft.idFor(owner),
+        isCurrent: () => widget.active && !_dirty && identical(_doc, doc),
+        action: '导出 ${format.toUpperCase()}',
+        scope: '导出绘图和电源连接图',
+      )) {
+        return;
+      }
       late final Uint8List bytes;
       if (format == 'svg') {
         bytes = Uint8List.fromList(convert.utf8.encode(doc.toSvg()));
@@ -1024,6 +1039,8 @@ class DrawingScreenState extends State<DrawingScreen> {
       kind: ProjectKind.drawing,
       active: widget.active,
       generate: _generate,
+      enabled: !_exporting,
+      firstRecordId: _exportDraft.idFor,
       capture: () => (bytes: _captureDrawing(), saveLocal: null),
       open: (_, _, bytes) => _openCloudDrawing(bytes),
       onProjectChanged: _associateProject,

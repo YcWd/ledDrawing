@@ -121,11 +121,14 @@ _Json _catalog() {
   };
 }
 
+const _quoteId = r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$';
+
 class _QuoteCloud extends CloudProjects {
   _QuoteCloud(this.catalog);
 
   final Future<_Json> catalog;
   final requests = <String>[];
+  final savedQuoteIds = <String>[];
 
   @override
   Future<void> restore() async {}
@@ -153,8 +156,16 @@ class _QuoteCloud extends CloudProjects {
         expect(body!['calculationHash'], matches(r'^[a-f0-9]{64}$'));
         expect(body['releaseVersion'], 'release-1');
         expect(body.containsKey('previewId'), isFalse);
+        final id = body['id'] as String?;
+        if (id != null) {
+          expect(id, matches(_quoteId));
+          if (savedQuoteIds.contains(id)) {
+            throw const CloudError(409, 'QUOTE_ID_TAKEN');
+          }
+          savedQuoteIds.add(id);
+        }
         return {
-          'quote': {'id': 'test-quote'},
+          'quote': {'id': id ?? 'test-quote'},
         };
       default:
         fail('Unexpected network request: $path');
@@ -392,6 +403,44 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       pending.complete(_catalog());
       await tester.pump(const Duration(milliseconds: 200));
+    },
+  );
+
+  testWidgets(
+    'switching to a new quote after saving starts a fresh record identity',
+    (tester) async {
+      final support = Directory.systemTemp.createTempSync('quote-identity-');
+      final previousPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _TestPaths(support.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = previousPaths;
+        support.deleteSync(recursive: true);
+      });
+      await tester.binding.setSurfaceSize(const Size(1450, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final cloud = _QuoteCloud(Future.value(_catalog()))
+        ..userId = 'quote-test';
+      await tester.pumpWidget(_screen(cloud));
+      await _pumpUntil(tester, '生成报价');
+
+      Future<String> save() async {
+        await tester.tap(find.text('生成报价'));
+        await _pumpUntil(tester, '保存报价');
+        await tester.tap(find.text('保存报价'));
+        await _pumpUntil(tester, '已保存');
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+        return cloud.savedQuoteIds.last;
+      }
+
+      final first = await save();
+      expect(first, matches(_quoteId));
+      // 切换为新报价后，未保存内容是新的记录：保存沿用新 ID，导出不复用上一条的权益。
+      await tester.tap(find.text('切换为新报价'));
+      await _pumpUntil(tester, '生成报价');
+      final second = await save();
+      expect(second, isNot(first));
+      expect(cloud.savedQuoteIds, [first, second]);
     },
   );
 

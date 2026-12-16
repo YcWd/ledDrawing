@@ -16,6 +16,7 @@ import '../widgets/controls.dart';
 import '../widgets/record_list.dart';
 import '../widgets/workbench.dart';
 
+import '../cloud/export_pass.dart';
 import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
 import '../services/record_storage.dart';
@@ -174,6 +175,13 @@ class _QuoteScreenState extends State<QuoteScreen> {
   int _revision = 0;
 
   CloudProjects get _cloud => widget.cloud;
+  late final _exportPass = ExportPass(_cloud);
+  final _exportDraft = ExportDraft();
+
+  String _exportRecordId(String owner) =>
+      _saved?['id'] as String? ??
+      _editingQuote?.id ??
+      _exportDraft.idFor(owner);
   static List<_Json> _rows(Object? value) =>
       (value as List? ?? const []).cast<_Json>();
   _Json get _defaults => (_catalog?['defaults'] as _Json?) ?? {};
@@ -310,9 +318,11 @@ class _QuoteScreenState extends State<QuoteScreen> {
     CloudError(code: 'CATALOG_NOT_PUBLISHED') => '报价目录尚未发布。',
     CloudError(code: 'CATALOG_CHANGED' || 'PRICE_CHANGED') =>
       '目录或价格已更新，请刷新目录并重新生成。',
+    CloudError(code: 'ENTITLEMENT_REQUIRED') => '导出权益已到期，请重新开通。',
     CloudError(code: 'PRICE_FORBIDDEN') => '当前账号没有报价权限。',
     CloudError(code: 'DRAWING_MODULE_MISMATCH') => '所选规格与绘图模组尺寸不匹配。',
     CloudError(code: 'QUOTE_NOT_FOUND') => '报价记录已不存在，请重新选择记录。',
+    CloudError(code: 'QUOTE_ID_TAKEN') => '这份报价已保存，请从报价记录中打开后继续。',
     CloudError(code: 'QUOTE_VERSION_CONFLICT') => '报价已在别处更新，请重新打开记录后编辑。',
     CloudError(code: 'INVALID_QUOTE_DATE') => '请选择有效的报价日期。',
     CloudError(code: 'QUOTE_NOT_READY') => '报价尚未生成完整金额，无法保存。',
@@ -741,6 +751,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
       _savedCustomCatalog = const CustomQuoteCatalog();
       _selectedHistoryId = null;
       _newQuoteSelected = true;
+      _exportDraft.reset();
       _drawing = null;
       _drawingOwner = null;
       _resultOwner = null;
@@ -890,6 +901,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
       _newQuoteSelected = false;
       _selectedHistoryId = record['id'] as String;
     });
+    var exportingHistory = false;
     final edit = await showAppDialog<bool>(
       context: context,
       builder: (dialog) => AppDialog(
@@ -914,10 +926,21 @@ class _QuoteScreenState extends State<QuoteScreen> {
           ),
           FButton(
             onPress: () async {
+              if (exportingHistory || owner != _cloud.userId) return;
+              exportingHistory = true;
               try {
-                final bytes = await _cloud.exportQuote(
-                  snapshot['id'] as String,
-                );
+                final id = snapshot['id'] as String;
+                if (!await _exportPass.authorize(
+                  dialog,
+                  type: PassRecordType.quote,
+                  recordId: (_) => id,
+                  isCurrent: () => dialog.mounted && owner == _cloud.userId,
+                  action: '导出 Excel',
+                  scope: '导出图片和 Excel',
+                )) {
+                  return;
+                }
+                final bytes = await _cloud.exportQuote(id);
                 if (!dialog.mounted || owner != _cloud.userId) return;
                 final path = await widget.saveExcel(
                   _quoteFileName(snapshot['name'] as String),
@@ -930,6 +953,8 @@ class _QuoteScreenState extends State<QuoteScreen> {
                 if (mounted && dialog.mounted) {
                   _showNotice(_error(error), error: true);
                 }
+              } finally {
+                exportingHistory = false;
               }
             },
             child: const Text('导出 Excel'),
@@ -1000,6 +1025,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
 
     _edit(() {
       _savedCustomCatalog = savedCatalog;
+      _exportDraft.reset();
       _editingQuote = (
         id: snapshot['id'] as String,
         revision: snapshot['revision'] as String?,
@@ -1130,6 +1156,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
           }
           if (_editingQuote?.id == id) {
             _editingQuote = null;
+            _exportDraft.reset();
             _saved = null;
             _requestKey = null;
             _saveBody = null;
@@ -1243,6 +1270,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final editing = _editingQuote;
     final body = _saveBody ??= {
       if (editing != null) 'baseRevision': editing.revision,
+      if (editing == null) 'id': _exportDraft.idFor(owner),
       'input': input,
       'calculationHash': hash,
       'releaseVersion': (result['versions'] as _Json)['releaseVersion'],
@@ -1296,6 +1324,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
           id: quote['id'] as String,
           revision: quote['revision'] as String?,
         );
+        _exportDraft.reset();
       });
       _showNotice('报价已保存');
     }
@@ -1308,6 +1337,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
     final owner = _resultOwner;
     if (owner == null || owner != _cloud.userId)
       throw const CloudError(401, 'UNAUTHENTICATED');
+    if (!await _authorizeQuoteExport('导出 Excel', revision)) return;
     final bytes = await _cloud.exportQuote(quote['id'] as String);
     if (!mounted || revision != _revision || owner != _cloud.userId) return;
     final path = await widget.saveExcel(
@@ -1351,8 +1381,22 @@ class _QuoteScreenState extends State<QuoteScreen> {
     return null;
   }
 
+  Future<bool> _authorizeQuoteExport(String action, int revision) =>
+      _exportPass.authorize(
+        context,
+        type: PassRecordType.quote,
+        recordId: _exportRecordId,
+        isCurrent: () => widget.active && revision == _revision && _canSave,
+        action: action,
+        scope: '导出图片和 Excel',
+        sourceProjectId: _drawingOwner == _cloud.userId
+            ? _drawing?.projectId
+            : null,
+      );
+
   Future<void> _exportImage() => _run((revision) async {
-    if (!_canSave) return;
+    if (!_canSave || !await _authorizeQuoteExport('导出图片', revision)) return;
+    if (!mounted) return;
     setState(() => _renderingImage = true);
     late final ByteData? data;
     try {
@@ -1431,6 +1475,7 @@ class _QuoteScreenState extends State<QuoteScreen> {
   void _syncAccount() {
     if (_accountOwner == _cloud.userId) return;
     _accountOwner = _cloud.userId;
+    _exportDraft.reset();
     _staleQuote = null;
     if (_publishedCatalog case final catalog?) {
       _publishedCatalog = _publicCatalog(catalog);

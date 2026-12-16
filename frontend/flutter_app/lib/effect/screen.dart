@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../cloud/export_pass.dart';
 import '../cloud/project_records.dart';
 import '../services/cloud_projects.dart';
 import '../services/desktop.dart';
@@ -59,7 +60,10 @@ class EffectScreenState extends State<EffectScreen>
   final Map<int, LocalMediaLink> _links = {};
   final _localMedia = const LocalMediaLinks();
   late final _cloud = widget.cloud ?? CloudProjects();
+  late final _exportPass = ExportPass(_cloud);
+  final _exportDraft = ExportDraft();
   String? _projectOwner, _projectId;
+  bool _checkingPass = false;
   final Map<String, TextEditingController> _c = {};
   int _selected = 1, _nextId = 2, _nextResource = 1, _loading = 0;
   bool _playing = true,
@@ -393,6 +397,7 @@ class EffectScreenState extends State<EffectScreen>
   void _associateProject(String owner, CloudProject project) {
     _projectOwner = owner;
     _projectId = project.id;
+    _exportDraft.reset();
   }
 
   Future<void> _openProject(
@@ -796,8 +801,31 @@ class EffectScreenState extends State<EffectScreen>
     );
   }
 
+  Future<bool> _authorizeExport(String action) async {
+    if (_checkingPass || _recording || _pngBusy || !_assetsReady()) {
+      return false;
+    }
+    setState(() => _checkingPass = true);
+    try {
+      return await _exportPass.authorize(
+        context,
+        type: PassRecordType.video,
+        recordId: (owner) =>
+            (_projectOwner == owner ? _projectId : null) ??
+            _exportDraft.idFor(owner),
+        isCurrent: () => widget.active && _loading == 0,
+        action: action,
+        scope: '导出图片和视频',
+      );
+    } finally {
+      if (mounted) setState(() => _checkingPass = false);
+    }
+  }
+
   Future<void> _exportPng() async {
-    if (!_assetsReady()) return;
+    if (!await _authorizeExport('导出 PNG') || !mounted || !_assetsReady()) {
+      return;
+    }
     setState(() => _pngBusy = true);
     try {
       final bytes = await _scenePngBytes();
@@ -817,7 +845,9 @@ class EffectScreenState extends State<EffectScreen>
   }
 
   Future<void> _exportVideo() async {
-    if (_recording || !_assetsReady()) return;
+    if (!await _authorizeExport('导出视频') || !mounted || !_assetsReady()) {
+      return;
+    }
     final previousTime = _time;
     _canceled = false;
     setState(() {
@@ -2116,12 +2146,14 @@ class EffectScreenState extends State<EffectScreen>
       WorkbenchBarButton(
         '导出 PNG',
         icon: TablerIcons.download,
-        onPressed: _recording || _pngBusy ? null : _exportPng,
+        onPressed: _recording || _pngBusy || _checkingPass ? null : _exportPng,
       ),
       WorkbenchBarButton(
         '导出视频',
         icon: TablerIcons.download,
-        onPressed: _recording ? null : _exportVideo,
+        onPressed: _recording || _pngBusy || _checkingPass
+            ? null
+            : _exportVideo,
       ),
     ],
   );
@@ -2225,7 +2257,8 @@ class EffectScreenState extends State<EffectScreen>
       cloud: _cloud,
       kind: ProjectKind.video,
       active: widget.active,
-      enabled: _loading == 0 && !_recording && !_pngBusy,
+      enabled: _loading == 0 && !_recording && !_pngBusy && !_checkingPass,
+      firstRecordId: _exportDraft.idFor,
       capture: _captureProject,
       open: _openProject,
       onProjectChanged: _associateProject,

@@ -5,7 +5,7 @@ import 'dart:io';
 /// 在线升级服务（方案 C：版本检测 + 自动下载安装包 + 拉起安装程序）。
 ///
 /// 工作流程：
-/// 1. 启动后异步请求 `https://led.dazit.top/latest.json` 获取最新版本信息；
+/// 1. 启动后异步请求 `https://leddraw.com/latest.json` 获取最新版本信息；
 /// 2. 与本地版本（pubspec.yaml 的 `version`）比对；
 /// 3. 发现新版本后由界面弹窗确认；
 /// 4. 确认后按平台下载安装包（Windows exe / macOS dmg）到临时目录；
@@ -19,7 +19,7 @@ class Updater {
   static final Updater instance = Updater._();
 
   /// 升级元数据接口地址。部署时由 Cloudflare Pages 托管 latest.json。
-  static const String updateUrl = 'https://led.dazit.top/latest.json';
+  static const String updateUrl = 'https://leddraw.com/latest.json';
 
   /// 本地版本号。由应用启动时通过 package 信息注入，避免硬编码。
   String localVersion = '';

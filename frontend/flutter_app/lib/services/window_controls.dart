@@ -27,6 +27,15 @@ typedef _IsZoomedNative = Int32 Function(IntPtr);
 typedef _PostMessageNative = Int32 Function(IntPtr, Uint32, IntPtr, IntPtr);
 typedef _ReleaseCaptureNative = Int32 Function();
 typedef _SendMessageNative = IntPtr Function(IntPtr, Uint32, IntPtr, IntPtr);
+typedef _FindWindowNative = IntPtr Function(Pointer<Uint16>, Pointer<Uint16>);
+typedef _SetForegroundWindowNative = Int32 Function(IntPtr);
+typedef _IsIconicNative = Int32 Function(IntPtr);
+typedef _KeyboardEventNative = Void Function(
+  Uint8,
+  Uint8,
+  Uint32,
+  Pointer<Uint8>,
+);
 
 /// 桌面窗口控制：配置标题栏、拖动、最小化 / 最大化 / 关闭。
 ///
@@ -60,9 +69,14 @@ class WindowControls {
   late final int Function(int, int, int, int) _postMessage;
   late final int Function() _releaseCapture;
   late final int Function(int, int, int, int) _sendMessage;
+  late final int Function(Pointer<Uint16>, Pointer<Uint16>) _findWindow;
+  late final int Function(int) _setForegroundWindow;
+  late final int Function(int) _isIconic;
+  late final void Function(int, int, int, Pointer<Uint8>) _keyboardEvent;
 
   final Map<String, Pointer<Void>> _selectors = {};
   final Map<String, Pointer<Uint8>> _cStrings = {};
+  final Map<String, Pointer<Uint16>> _wideStrings = {};
 
   bool get isDesktop => Platform.isMacOS || Platform.isWindows;
 
@@ -190,6 +204,31 @@ class WindowControls {
     } catch (_) {}
   }
 
+  /// 把应用窗口拉回前台（浏览器登录回传后调用）。
+  ///
+  /// Windows 上后台进程直接 SetForegroundWindow 会被系统拒绝，先模拟一次
+  /// ALT 按键放开系统的前台锁，再定位本应用窗口置前；macOS 通过 AppKit 激活。
+  void bringToFront() {
+    if (!_bound) return;
+    try {
+      if (Platform.isMacOS) {
+        final app = _macApp;
+        if (app == nullptr) return;
+        _msgInt(app, _sel('activateIgnoringOtherApps:'), 1);
+        final window = _macWindow;
+        if (window != null) _msg0(window, _sel('makeKeyAndOrderFront:'), nullptr);
+        return;
+      }
+      if (!Platform.isWindows) return;
+      final window = _findWindow(_wideString('FLUTTER_RUNNER_WIN32_WINDOW'), nullptr);
+      if (window == 0) return;
+      _showWindow(window, _isIconic(window) != 0 ? 9 : 5); // SW_RESTORE / SW_SHOW
+      _keyboardEvent(0x12, 0, 0, nullptr); // VK_MENU down
+      _keyboardEvent(0x12, 0, 2, nullptr); // VK_MENU up (KEYEVENTF_KEYUP)
+      _setForegroundWindow(window);
+    } catch (_) {}
+  }
+
   bool get isMaximized {
     if (!_bound) return false;
     try {
@@ -276,6 +315,21 @@ class WindowControls {
         .lookupFunction<_SendMessageNative, int Function(int, int, int, int)>(
           'SendMessageW',
         );
+    _findWindow = user32
+        .lookupFunction<
+          _FindWindowNative,
+          int Function(Pointer<Uint16>, Pointer<Uint16>)
+        >('FindWindowW');
+    _setForegroundWindow = user32
+        .lookupFunction<_SetForegroundWindowNative, int Function(int)>(
+          'SetForegroundWindow',
+        );
+    _isIconic = user32.lookupFunction<_IsIconicNative, int Function(int)>(
+      'IsIconic',
+    );
+    _keyboardEvent = user32
+        .lookupFunction<_KeyboardEventNative,
+            void Function(int, int, int, Pointer<Uint8>)>('keybd_event');
   }
 
   Pointer<Void> get _macApp {
@@ -317,4 +371,15 @@ class WindowControls {
     pointer[bytes.length] = 0;
     return pointer;
   });
+
+  Pointer<Uint16> _wideString(String value) =>
+      _wideStrings.putIfAbsent(value, () {
+        final units = value.codeUnits;
+        final pointer = _malloc((units.length + 1) * 2).cast<Uint16>();
+        for (var i = 0; i < units.length; i++) {
+          pointer[i] = units[i];
+        }
+        pointer[units.length] = 0;
+        return pointer;
+      });
 }

@@ -29,6 +29,7 @@ class ProjectRecords extends StatefulWidget {
     required this.open,
     required this.builder,
     this.onProjectChanged,
+    this.firstRecordId,
     this.generate,
     this.enabled = true,
   });
@@ -39,6 +40,7 @@ class ProjectRecords extends StatefulWidget {
   final ProjectCapture Function() capture;
   final FutureOr<void> Function(String owner, CloudProject, Uint8List) open;
   final void Function(String owner, CloudProject)? onProjectChanged;
+  final String Function(String owner)? firstRecordId;
   final bool enabled;
   final bool Function()? generate;
   final Widget Function(Widget records, Widget saveButton) builder;
@@ -261,7 +263,10 @@ class _ProjectRecordsState extends State<ProjectRecords> {
       return;
     if (!mounted || owner != _cloud.userId) return;
     final draft = CloudProject(
-      previous?.id ?? (_pendingId ??= CloudProject.newId()),
+      previous?.id ??
+          (_pendingId ??=
+              (current == null ? widget.firstRecordId?.call(owner) : null) ??
+              CloudProject.newId()),
       choice.name,
       1,
       previous?.fileVersion ?? 0,

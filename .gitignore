@@ -10,6 +10,7 @@ coverage/
 /frontend/output/
 /frontend/flutter_app/test/*
 !/frontend/flutter_app/test/quote_screen_test.dart
+!/frontend/flutter_app/test/export_pass_test.dart
 /frontend/test/
 /backend/test/
 # Local temporary files
